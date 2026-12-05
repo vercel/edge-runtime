@@ -201,6 +201,8 @@ it('string (%s)', () => {
   expect(format('%s', undefined)).toBe('undefined')
   expect(format('%s:%s', 'foo', 'bar')).toBe('foo:bar')
   expect(format('foo', 'bar', 'baz')).toBe('foo bar baz')
+  expect(format('foo', Symbol('bar'))).toBe('foo Symbol(bar)')
+  expect(format('%s', 'foo', Symbol('bar'))).toBe('foo Symbol(bar)')
   expect(format('%s:%s', undefined)).toBe('undefined:%s')
   expect(format('%s', new Error('oh no'))).toMatch(/^Error: oh no\n\s+at /)
   expect(format('%s:%s', 'foo', 'bar', 'baz')).toBe('foo:bar baz')
