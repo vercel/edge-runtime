@@ -114,7 +114,7 @@ export function createFormat(opts: FormatterOptions = {}) {
 
     for (let arg = args[index]; index < args.length; arg = args[++index]) {
       if (arg === null || !kind(arg, 'object')) {
-        str += ' ' + arg
+        str += ' ' + String(arg)
       } else {
         str += ' ' + inspect(arg)
       }
