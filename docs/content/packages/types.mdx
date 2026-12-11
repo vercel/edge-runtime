@@ -15,13 +15,22 @@ If you need to have these types loaded as part of the global context, you can ad
 ```json
 {
   "compilerOptions": {
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "types": ["@edge-runtime/types"]
   }
 }
 ```
+
+`@edge-runtime/types` extends the standard TypeScript library declarations rather than replacing them. Include `DOM` in `lib` to provide the Web API types it references, such as `Request`, `Response`, and `TextDecoder`. Choose the ECMAScript library appropriate for your project.
+
+Do not use `WebWorker` in place of `DOM` with `@edge-runtime/types`: both declare `FetchEvent`. The Node.js types alone are not a substitute for the DOM declarations either.
+
+The DOM library includes declarations for browser APIs that are not implemented in Edge Runtime. Refer to the [available APIs](/features/available-apis) for the APIs you can use at runtime.
 
 Alternatively, you can load them using [triple-slash directive](https://www.typescriptlang.org/docs/handbook/triple-slash-directives.html) as well:
 
 ```js
 /// <reference types="@edge-runtime/types" />
 ```
+
+The same standard library declarations are needed when using this directive.
