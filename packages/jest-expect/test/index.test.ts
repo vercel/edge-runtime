@@ -40,6 +40,19 @@ describe('Response matchers', () => {
     )
   })
 
+  test('reports the expected status range on failure', () => {
+    const response = new Response(null, { status: 404 })
+    expect(() => expect(response).toHaveStatus('Successful')).toThrow(
+      'expected 404 (Client Error) to be in status range (2xx)',
+    )
+    expect(() => expect(response).not.toHaveStatus('Client Error')).toThrow(
+      'expected 404 (Client Error) not to be in status range (4xx)',
+    )
+    expect(() => expect(Response.error()).toHaveStatus('Server Error')).toThrow(
+      'expected 0 to be in status range (5xx)',
+    )
+  })
+
   test('`expect.toHaveJSONBody` available', async () => {
     await expect(
       expect(new Response('Without Content-Type')).toHaveJSONBody(null),
