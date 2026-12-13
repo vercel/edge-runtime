@@ -60,6 +60,8 @@ export function createFormat(opts: FormatterOptions = {}) {
         .join(' ')
     }
 
+    if (args.length === 1) return firstArg
+
     let index = 1
     let str = String(firstArg).replace(/%[sjdOoif%]/g, (token) => {
       if (token === '%%') return '%'
