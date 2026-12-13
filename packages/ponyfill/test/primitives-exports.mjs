@@ -8,6 +8,7 @@ const require = createRequire(import.meta.url)
 
 test('ES modules and CommonJS share the same primitives', () => {
   assert.equal(primitives, require('@edge-runtime/primitives'))
+  assert.equal(primitives, require('..'))
   for (const [name, value] of Object.entries(primitives)) {
     assert.equal(named[name], value, name)
   }

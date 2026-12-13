@@ -61,8 +61,7 @@
     "build": "ts-node scripts/build.ts",
     "clean:build": "rm -rf dist",
     "clean:node": "rm -rf node_modules",
-    "prebuild": "pnpm run clean:build",
-    "test": "node --test test/exports.test.mjs"
+    "prebuild": "pnpm run clean:build"
   },
   "license": "MIT",
   "publishConfig": {
