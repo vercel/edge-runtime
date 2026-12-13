@@ -185,13 +185,14 @@ importers:
         version: 8.0.0(ts-node@10.9.2)(typescript@5.9.3)
 
   packages/ponyfill:
+    dependencies:
+      '@edge-runtime/primitives':
+        specifier: workspace:*
+        version: link:../primitives
     devDependencies:
       '@edge-runtime/jest-environment':
         specifier: workspace:*
         version: link:../jest-environment
-      '@edge-runtime/primitives':
-        specifier: workspace:*
-        version: link:../primitives
       '@edge-runtime/vm':
         specifier: workspace:*
         version: link:../vm

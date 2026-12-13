@@ -17,20 +17,15 @@ This package includes built-in TypeScript support.
 
 ## Usage
 
-Rather than use APIs from the global scope:
+Use the default import in an ES module to access the same APIs in Node.js and the Edge Runtime.
 
 ```js
+import ponyfill from '@edge-runtime/ponyfill'
+
+const { crypto, TextEncoder } = ponyfill
 const data = new TextEncoder().encode('Hello, world')
-const digest = await crypto.subtle.digest('SHA-256', content)
+const digest = await crypto.subtle.digest('SHA-256', data)
+console.log(digest.byteLength) // 32
 ```
 
-Load them from the package instead:
-
-```js
-import { crypto, TextEncoder } from '@edge-runtime/ponyfill'
-
-const data = new TextEncoder().encode('Hello, world')
-const digest = await crypto.subtle.digest('SHA-256', content)
-```
-
-Any [Edge Runtime API](/features/available-apis) is available.
+See the [available Edge Runtime APIs](/features/available-apis).
