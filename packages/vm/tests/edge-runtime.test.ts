@@ -20,17 +20,6 @@ describe('Global primitives', () => {
     runtime = new EdgeVM()
   })
 
-  it.each(['gzip', 'deflate'])('round-trips %s streams', async (format) => {
-    const text = await runtime.evaluate(`
-      new Response(
-        new Response('hello streams').body
-          .pipeThrough(new CompressionStream('${format}'))
-          .pipeThrough(new DecompressionStream('${format}'))
-      ).text()
-    `)
-    expect(text).toBe('hello streams')
-  })
-
   it('EdgeRuntime', async () => {
     const runtime = new EdgeVM()
     {
@@ -45,6 +34,17 @@ describe('Global primitives', () => {
     expect(keys).not.toHaveLength(0)
     expect(keys).not.toContain('EdgeRuntime')
     expect(keys).not.toContain('__conditionallyUpdatesHandlerList')
+  })
+
+  it.each(['gzip', 'deflate'])('round-trips %s streams', async (format) => {
+    const text = await runtime.evaluate(`
+      new Response(
+        new Response('hello streams').body
+          .pipeThrough(new CompressionStream('${format}'))
+          .pipeThrough(new DecompressionStream('${format}'))
+      ).text()
+    `)
+    expect(text).toBe('hello streams')
   })
 
   it.each([
