@@ -148,49 +148,39 @@ export async function pipeBodyStreamToResponse(
   // If the client has already disconnected, then we don't need to pipe anything.
   if (res.destroyed) return body.cancel()
 
-  // When the server pushes more data than the client reads, then we need to
-  // wait for the client to catch up before writing more data. We register this
-  // generic handler once so that we don't incur constant register/unregister
-  // calls.
-  let drainResolve: () => void
-  res.on('drain', () => drainResolve?.())
-
-  // If the user aborts, then we'll receive a close event before the
-  // body closes. In that case, we want to end the streaming.
-  let open = true
-  res.on('close', () => {
-    open = false
-    drainResolve?.()
-  })
-
   const reader = body.getReader()
-  while (open) {
-    const { done, value } = await reader.read()
-    if (done) break
+  let cancellation: Promise<void> | undefined
+  let resolveDrain: (() => void) | undefined
+  const onDrain = () => resolveDrain?.()
+  const onClose = () => {
+    // A pending read may never produce another chunk after the client leaves.
+    cancellation = reader.cancel()
+    onDrain()
+  }
 
-    if (!isUint8ArrayChunk(value)) {
-      const error = new TypeError('This ReadableStream did not return bytes.')
-      reader.cancel(error)
-      throw error
-    }
+  res.on('drain', onDrain)
+  res.once('close', onClose)
+  try {
+    while (!cancellation) {
+      const { done, value } = await reader.read()
+      if (done || cancellation) break
 
-    if (open) {
-      const bufferSpaceAvailable = res.write(value)
+      if (!isUint8ArrayChunk(value)) {
+        const error = new TypeError('This ReadableStream did not return bytes.')
+        reader.cancel(error)
+        throw error
+      }
 
-      // If there's no more space in the buffer, then we need to wait on the
-      // client to read data before pushing again.
-      if (!bufferSpaceAvailable) {
-        await new Promise<void>((res) => {
-          drainResolve = res
+      if (!res.write(value) && !cancellation) {
+        await new Promise<void>((resolve) => {
+          resolveDrain = resolve
         })
       }
     }
-
-    // If the client disconnected early, then we need to cleanup the stream.
-    // This cannot be joined with the above if-statement, because the client may
-    // have disconnected while waiting for a drain signal.
-    if (!open) {
-      return reader.cancel()
-    }
+  } finally {
+    res.off('close', onClose)
+    res.off('drain', onDrain)
+    reader.releaseLock()
+    if (cancellation) await cancellation
   }
 }

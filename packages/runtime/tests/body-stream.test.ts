@@ -1,6 +1,11 @@
 import { ReadableStream } from '@edge-runtime/ponyfill'
+import { once } from 'events'
+import { PassThrough } from 'stream'
 
-import { consumeUint8ArrayReadableStream } from '../src/server/body-streams'
+import {
+  consumeUint8ArrayReadableStream,
+  pipeBodyStreamToResponse,
+} from '../src/server/body-streams'
 
 describe('consumeUint8ArrayReadableStream', () => {
   test('closes body stream when iteration breaks', async () => {
@@ -21,5 +26,61 @@ describe('consumeUint8ArrayReadableStream', () => {
     expect(pull).toBeCalledTimes(2)
     expect(cancel).toBeCalledTimes(1)
     expect(cancel).toBeCalledWith(undefined)
+  })
+})
+
+describe('pipeBodyStreamToResponse', () => {
+  test('cancels a pending read when the response closes', async () => {
+    const cancel = jest.fn()
+    const body = new ReadableStream<Uint8Array>({ cancel })
+    const response = new PassThrough()
+    const piping = pipeBodyStreamToResponse(body, response)
+
+    const closed = once(response, 'close')
+    response.destroy()
+    await closed
+    expect(cancel).toHaveBeenCalledTimes(1)
+    await piping
+    expect(body.locked).toBe(false)
+    expect(response.listenerCount('drain')).toBe(0)
+  })
+
+  test('propagates cancellation errors while waiting for drain', async () => {
+    const error = new Error('cancel failed')
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array([1]))
+      },
+      cancel() {
+        throw error
+      },
+    })
+    const response = new PassThrough({ highWaterMark: 1 })
+    const write = jest.spyOn(response, 'write')
+    const readable = once(response, 'readable')
+    const piping = pipeBodyStreamToResponse(body, response)
+
+    await readable
+    expect(write).toHaveReturnedWith(false)
+    response.destroy()
+    await expect(piping).rejects.toBe(error)
+    expect(body.locked).toBe(false)
+    expect(response.listenerCount('drain')).toBe(0)
+  })
+
+  test('releases the reader and listeners after a normal response', async () => {
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array([42]))
+        controller.close()
+      },
+    })
+    const response = new PassThrough()
+
+    await pipeBodyStreamToResponse(body, response)
+    expect(response.read()).toEqual(Buffer.from([42]))
+    expect(body.locked).toBe(false)
+    expect(response.listenerCount('drain')).toBe(0)
+    expect(response.listenerCount('close')).toBe(0)
   })
 })
