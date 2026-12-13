@@ -1,5 +1,6 @@
 import type { IncomingMessage } from 'http'
 import type { Writable } from 'stream'
+import { Buffer } from 'node:buffer'
 import { Readable } from 'stream'
 
 type BodyStream = ReadableStream<Uint8Array>
@@ -54,9 +55,13 @@ function requestToBodyStream(
 ): BodyStream {
   const transform = new KTransformStream<Uint8Array, Uint8Array>({
     start(controller) {
-      request.on('data', (chunk) =>
-        controller.enqueue(new KUint8Array([...new Uint8Array(chunk)])),
-      )
+      request.on('data', (chunk: Uint8Array | string) => {
+        const bytes =
+          typeof chunk === 'string'
+            ? Buffer.from(chunk, request.readableEncoding ?? 'utf8')
+            : chunk
+        controller.enqueue(new KUint8Array(bytes))
+      })
       request.on('end', () => controller.terminate())
       request.on('error', (err) => controller.error(err))
     },
