@@ -6,10 +6,10 @@ declare const EventConstructor: typeof Event
 export declare class FetchEvent extends Event {
   request: Request
   response: Response | Promise<Response> | null
-  awaiting: Set<Promise<void>>
+  awaiting: Set<Promise<unknown>>
   constructor(request: Request)
   respondWith(response: Response | Promise<Response>): void
-  waitUntil(promise: Promise<void>): void
+  waitUntil(promise: Promise<unknown>): void
 }
 
 export declare class PromiseRejectionEvent extends Event {

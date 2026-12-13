@@ -32,3 +32,13 @@ test('FetchEvent retains the response or promise passed to respondWith', async (
     expect(await event.response).toBe(response)
   }
 })
+
+test('waitUntil tracks promises that resolve to values until they settle', async () => {
+  const { FetchEvent, Request } = new EdgeVM().context
+  const event = new FetchEvent(new Request('https://example.org/'))
+  const task = Promise.resolve(42)
+  event.waitUntil(task)
+  expect(event.awaiting.has(task)).toBe(true)
+  await expect(Promise.all(event.awaiting)).resolves.toEqual([42])
+  expect(event.awaiting.size).toBe(0)
+})
