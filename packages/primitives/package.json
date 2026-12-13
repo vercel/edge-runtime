@@ -42,7 +42,8 @@
     "build": "ts-node scripts/build.ts",
     "clean:build": "rm -rf dist",
     "clean:node": "rm -rf node_modules",
-    "prebuild": "pnpm run clean:build"
+    "prebuild": "pnpm run clean:build",
+    "test": "tsc --noEmit --strict --skipLibCheck --target ES2019 --module commonjs test/timers.ts"
   },
   "license": "MIT",
   "publishConfig": {
