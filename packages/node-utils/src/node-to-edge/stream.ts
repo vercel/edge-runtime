@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer'
 import { finished, type Readable } from 'node:stream'
 
 interface Dependencies {
@@ -9,8 +10,12 @@ export function buildToReadableStream(dependencies: Dependencies) {
   const { ReadableStream, Uint8Array } = dependencies
   return function toReadableStream(stream: Readable): ReadableStream {
     let controller: ReadableStreamDefaultController | undefined
-    const onData = (chunk: Uint8Array) => {
-      controller?.enqueue(new Uint8Array([...new Uint8Array(chunk)]))
+    const onData = (chunk: Uint8Array | string) => {
+      const bytes =
+        typeof chunk === 'string'
+          ? Buffer.from(chunk, stream.readableEncoding ?? 'utf8')
+          : chunk
+      controller?.enqueue(new Uint8Array(bytes))
     }
 
     return new ReadableStream({

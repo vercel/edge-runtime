@@ -1,6 +1,6 @@
-import { ReadableStream } from '@edge-runtime/primitives'
+import { ReadableStream, Response } from '@edge-runtime/primitives'
 import { once } from 'node:events'
-import { PassThrough } from 'node:stream'
+import { PassThrough, Readable } from 'node:stream'
 import { buildToReadableStream } from '../../src'
 
 const toReadableStream = buildToReadableStream({ ReadableStream, Uint8Array })
@@ -41,3 +41,21 @@ it('observes late input errors after cancellation and releases listeners', async
     expect(input.listenerCount(name)).toBe(0)
   }
 })
+
+it('encodes string chunks as UTF-8 when the stream has no encoding', async () => {
+  const input = Readable.from(['hello', ' 🌏', '42'])
+  const response = new Response(toReadableStream(input))
+  expect(await response.text()).toBe('hello 🌏42')
+})
+
+it.each(['utf8', 'latin1', 'hex'] as const)(
+  'preserves request bytes after setEncoding(%s)',
+  async (encoding) => {
+    const input = new PassThrough().setEncoding(encoding)
+    const response = new Response(toReadableStream(input))
+    const bytes = Buffer.from('café')
+    input.write(bytes.subarray(0, 4))
+    input.end(bytes.subarray(4))
+    expect(Buffer.from(await response.arrayBuffer())).toEqual(bytes)
+  },
+)
