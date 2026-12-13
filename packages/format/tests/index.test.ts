@@ -182,6 +182,20 @@ it('first argument', () => {
   }
 })
 
+it('consumes one symbol per numeric placeholder', () => {
+  const value = Symbol('id')
+  expect(format('%d %i %f %s', value, value, value, 'done')).toBe(
+    'NaN NaN NaN done',
+  )
+})
+
+it('formats objects without a prototype for %s', () => {
+  const value = Object.create(null)
+  expect(format('%s', value)).toBe('[Object: null prototype] {}')
+  value[Symbol.toPrimitive] = () => 'custom'
+  expect(format('%s', value)).toBe('custom')
+})
+
 it('string (%s)', () => {
   expect(format('%s')).toBe('%s')
   expect(format('foo')).toBe('foo')

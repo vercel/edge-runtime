@@ -73,7 +73,15 @@ export function createFormat(opts: FormatterOptions = {}) {
           const arg = args[index++]
           if (hasCustomSymbol(arg, customInspectSymbol)) {
             return format(arg[customInspectSymbol]({ format }))
-          } else if (isDate(arg) || isError(arg) || kind(arg, 'bigint')) {
+          } else if (
+            isDate(arg) ||
+            isError(arg) ||
+            kind(arg, 'bigint') ||
+            (kind(arg, 'object') &&
+              arg !== null &&
+              !('toString' in arg) &&
+              !(Symbol.toPrimitive in arg))
+          ) {
             return format(arg)
           } else {
             return String(arg)
@@ -81,13 +89,14 @@ export function createFormat(opts: FormatterOptions = {}) {
         }
         case '%j':
           return safeStringify(args[index++])
-        case '%d': {
+        case '%d':
+        case '%i':
+        case '%f': {
           const arg = args[index++]
-          if (kind(arg, 'bigint')) {
-            return format(arg)
-          } else {
-            return String(Number(arg))
-          }
+          if (kind(arg, 'symbol')) return 'NaN'
+          if (token === '%f') return String(parseFloat(arg as any))
+          if (kind(arg, 'bigint')) return format(arg)
+          return String(token === '%d' ? Number(arg) : parseInt(arg as any, 10))
         }
         case '%O':
           return inspect(args[index++], { customInspectSymbol })
@@ -97,16 +106,6 @@ export function createFormat(opts: FormatterOptions = {}) {
             showHidden: true,
             depth: 4,
           })
-        case '%i': {
-          const arg = args[index++]
-          if (kind(arg, 'bigint')) {
-            return format(arg)
-          } else {
-            return String(parseInt(arg as any, 10))
-          }
-        }
-        case '%f':
-          return String(parseFloat(args[index++] as any))
         default:
           return token
       }
