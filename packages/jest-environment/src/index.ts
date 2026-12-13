@@ -1,4 +1,3 @@
-import type { Config, Global } from '@jest/types'
 import type { JestEnvironment, JestEnvironmentConfig } from '@jest/environment'
 import { EdgeVM } from '@edge-runtime/vm'
 import { installCommonGlobals } from 'jest-util'
@@ -12,10 +11,12 @@ class EdgeEnvironment implements JestEnvironment<number> {
   context: Context | null
   fakeTimers: LegacyFakeTimers<number> | null
   fakeTimersModern: ModernFakeTimers | null
-  global: Global.Global
+  global: JestEnvironment['global']
   moduleMocker: ModuleMocker | null
 
-  constructor(options: JestEnvironmentConfig | Config.ProjectConfig) {
+  constructor(
+    options: JestEnvironmentConfig | JestEnvironmentConfig['projectConfig'],
+  ) {
     const wrapped = 'projectConfig' in options
     const config = wrapped ? options.projectConfig : options
     const vm = new EdgeVM({
@@ -32,7 +33,7 @@ class EdgeEnvironment implements JestEnvironment<number> {
 
     // Only the legacy constructor also installed VM options as globals.
     if (!wrapped) Object.assign(this.context, config.testEnvironmentOptions)
-    const global = this.context as Global.Global & typeof globalThis
+    const global = this.context as JestEnvironment['global'] & typeof globalThis
     this.global = global
 
     installCommonGlobals(global, config.globals)
