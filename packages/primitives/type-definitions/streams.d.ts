@@ -12,8 +12,10 @@ declare class ReadableStreamBYOBReader {
   releaseLock(): void
 }
 
-declare const CompressionStreamConstructor: typeof CompressionStream
-declare const DecompressionStreamConstructor: typeof DecompressionStream
+type CompressionStream = globalThis.CompressionStream
+declare const CompressionStream: typeof globalThis.CompressionStream
+type DecompressionStream = globalThis.DecompressionStream
+declare const DecompressionStream: typeof globalThis.DecompressionStream
 declare const ReadableStreamConstructor: typeof ReadableStream
 declare const ReadableStreamBYOBReaderConstructor: typeof ReadableStreamBYOBReader
 declare const ReadableStreamDefaultReaderConstructor: typeof ReadableStreamDefaultReader
@@ -21,8 +23,8 @@ declare const TransformStreamConstructor: typeof TransformStream
 declare const WritableStreamConstructor: typeof WritableStream
 declare const WritableStreamDefaultWriterConstructor: typeof WritableStreamDefaultWriter
 
-export { CompressionStreamConstructor as CompressionStream }
-export { DecompressionStreamConstructor as DecompressionStream }
+export { CompressionStream }
+export { DecompressionStream }
 export { ReadableStreamConstructor as ReadableStream }
 export { ReadableStreamBYOBReaderConstructor as ReadableStreamBYOBReader }
 export { ReadableStreamDefaultReaderConstructor as ReadableStreamDefaultReader }

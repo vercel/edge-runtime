@@ -4,4 +4,4 @@
 '@edge-runtime/ponyfill': minor
 ---
 
-Expose `CompressionStream` and `DecompressionStream` for streaming compression and decompression.
+Expose `CompressionStream` and `DecompressionStream` as runtime constructors and TypeScript instance types.
