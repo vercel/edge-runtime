@@ -14,6 +14,7 @@ const log = (...args) => bareLog(format(...args))
 const konsole = {
   assert: (assertion, ...args) => assert(assertion, format(...args)),
   count: console.count.bind(console),
+  countReset: console.countReset.bind(console),
   debug: log,
   dir: console.dir.bind(console),
   error: error,

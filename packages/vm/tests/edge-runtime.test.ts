@@ -20,6 +20,17 @@ describe('Global primitives', () => {
     runtime = new EdgeVM()
   })
 
+  it('forwards counter resets to the host console', () => {
+    const reset = jest.spyOn(console, 'countReset').mockImplementation(() => {})
+    try {
+      const vm = new EdgeVM()
+      vm.evaluate("console.countReset('requests')")
+      expect(reset).toHaveBeenCalledWith('requests')
+    } finally {
+      reset.mockRestore()
+    }
+  })
+
   it('EdgeRuntime', async () => {
     const runtime = new EdgeVM()
     {

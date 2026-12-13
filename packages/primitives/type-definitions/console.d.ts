@@ -1,6 +1,7 @@
 interface IConsole {
   assert: Console['assert']
   count: Console['count']
+  countReset: Console['countReset']
   debug: Console['debug']
   dir: Console['dir']
   error: Console['error']
