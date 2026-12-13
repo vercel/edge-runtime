@@ -12,7 +12,11 @@ const error = (...args) => bareError(format(...args))
 const log = (...args) => bareLog(format(...args))
 
 const konsole = {
-  assert: (assertion, ...args) => assert(assertion, format(...args)),
+  assert: (assertion, ...args) => {
+    if (assertion) return
+    if (args.length === 0) return assert(assertion)
+    assert(assertion, format(...args))
+  },
   count: console.count.bind(console),
   debug: log,
   dir: console.dir.bind(console),
