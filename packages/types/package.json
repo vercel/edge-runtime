@@ -36,5 +36,15 @@
   "publishConfig": {
     "access": "public"
   },
-  "types": "src/index.d.ts"
+  "scripts": {
+    "test": "tsc -p tests && tsc -p tests --lib ES2022,WebWorker"
+  },
+  "types": "src/index.d.ts",
+  "typesVersions": {
+    ">=6.0": {
+      "src/index.d.ts": [
+        "src/globals.d.ts"
+      ]
+    }
+  }
 }

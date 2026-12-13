@@ -15,10 +15,15 @@ If you need to have these types loaded as part of the global context, you can ad
 ```json
 {
   "compilerOptions": {
+    "lib": ["ES2022", "DOM"],
     "types": ["@edge-runtime/types"]
   }
 }
 ```
+
+The DOM library provides types for APIs such as `Request` and `Response`. It also declares browser APIs that are unavailable in the Edge Runtime. See the [available APIs](/features/available-apis) for runtime support.
+
+With the WebWorker library, TypeScript keeps the service worker constructor signature for `FetchEvent`. Use the DOM configuration above if you need to construct an event with `new FetchEvent(request)`.
 
 Alternatively, you can load them using [triple-slash directive](https://www.typescriptlang.org/docs/handbook/triple-slash-directives.html) as well:
 
