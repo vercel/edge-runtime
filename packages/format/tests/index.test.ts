@@ -310,6 +310,15 @@ it('float (%f)', () => {
   expect(format('%f', '$10')).toBe('NaN')
 })
 
+it('keeps later arguments when the first value has a custom inspector', () => {
+  const value = { [Symbol.for('edge-runtime.inspect.custom')]: () => 'item' }
+  expect(format(value, 'ready', 42, value)).toBe("item 'ready' 42 item")
+
+  const symbol = Symbol('inspect')
+  const customFormat = createFormat({ customInspectSymbol: symbol })
+  expect(customFormat({ [symbol]: () => 'custom' }, false)).toBe('custom false')
+})
+
 it('custom inspect symbol', () => {
   ;(() => {
     const customInspectSymbol = Symbol.for('edge-runtime.inspect.custom')

@@ -55,13 +55,9 @@ export function createFormat(opts: FormatterOptions = {}) {
     const [firstArg] = args
 
     if (!kind(firstArg, 'string')) {
-      if (hasCustomSymbol(firstArg, customInspectSymbol)) {
-        return format(firstArg[customInspectSymbol]({ format }))
-      } else {
-        return args
-          .map((item) => inspect(item, { customInspectSymbol }))
-          .join(' ')
-      }
+      return args
+        .map((item) => inspect(item, { customInspectSymbol }))
+        .join(' ')
     }
 
     let index = 1
