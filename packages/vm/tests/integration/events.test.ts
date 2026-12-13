@@ -19,3 +19,16 @@ test('fetch and rejection events expose the Event API', () => {
   rejection.preventDefault()
   expect(rejection.defaultPrevented).toBe(true)
 })
+
+test('FetchEvent retains the response or promise passed to respondWith', async () => {
+  const { FetchEvent, Request, Response } = new EdgeVM().context
+  const request = new Request('https://example.org/')
+  const response = new Response('ok', { status: 201 })
+  for (const value of [response, Promise.resolve(response)]) {
+    const event = new FetchEvent(request)
+    expect(event.response).toBeNull()
+    event.respondWith(value)
+    expect(event.response).toBe<typeof event.response>(value)
+    expect(await event.response).toBe(response)
+  }
+})

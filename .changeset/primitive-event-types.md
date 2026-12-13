@@ -3,3 +3,5 @@
 ---
 
 Declare `FetchEvent` and `PromiseRejectionEvent` as subclasses of `Event` and expose the rejection event constructor, promise and reason in TypeScript.
+
+`FetchEvent.response` can hold the promise passed to `respondWith()`. Await the property before reading response fields when the handler can return a promise.

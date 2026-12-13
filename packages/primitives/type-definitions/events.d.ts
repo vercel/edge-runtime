@@ -5,7 +5,7 @@ declare const EventConstructor: typeof Event
 
 export declare class FetchEvent extends Event {
   request: Request
-  response: Response | null
+  response: Response | Promise<Response> | null
   awaiting: Set<Promise<void>>
   constructor(request: Request)
   respondWith(response: Response | Promise<Response>): void
