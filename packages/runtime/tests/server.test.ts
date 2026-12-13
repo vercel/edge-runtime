@@ -29,19 +29,19 @@ test('run fetch events through http', async () => {
   const runtime = new EdgeRuntime()
   runtime.evaluate(`
     addEventListener('fetch', event => {
-      const { searchParams } = new URL(event.request.url)
-      const url = searchParams.get('url')
-      return event.respondWith(fetch(url))
+      const url = new URL(event.request.url)
+      if (url.pathname === '/ping') {
+        return event.respondWith(new Response('pong'))
+      }
+      return event.respondWith(fetch(new URL('/ping', url)))
     })
   `)
 
   server = await runServer({ runtime })
-  const url = new URL(server.url)
-  url.searchParams.set('url', 'https://edge-ping.vercel.app')
-  const response = await fetch(String(url))
+  const response = await fetch(server.url)
 
-  expect(response).toBeTruthy()
   expect(response.statusText).toEqual('OK')
+  expect(await response.text()).toBe('pong')
 })
 
 test('works with cookies header', async () => {
