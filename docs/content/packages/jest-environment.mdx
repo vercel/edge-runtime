@@ -37,3 +37,19 @@ it('should return the correct value', () => {
   expect(val).toBe(4)
 })
 ```
+
+## Collecting code coverage
+
+Use the V8 coverage provider with the Edge Runtime test environment. Jest 29's default Babel provider can trigger an `EvalError` before tests run because its coverage helper creates a function from a string.
+
+Add these options to `jest.config.js`.
+
+```js
+module.exports = {
+  testEnvironment: '@edge-runtime/jest-environment',
+  collectCoverage: true,
+  coverageProvider: 'v8',
+}
+```
+
+For a single run in a project already using this environment, run `jest --coverage --coverageProvider=v8`.
