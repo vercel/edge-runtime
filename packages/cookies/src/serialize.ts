@@ -81,7 +81,7 @@ export function parseSetCookie(setCookie: string): undefined | ResponseCookie {
     domain,
     ...(expires && { expires: new Date(expires) }),
     ...(httponly && { httpOnly: true }),
-    ...(typeof maxage === 'string' && { maxAge: Number(maxage) }),
+    ...(/^-?\d+$/.test(maxage?.trim()) && { maxAge: Number(maxage) }),
     path,
     ...(samesite && { sameSite: parseSameSite(samesite) }),
     ...(secure && { secure: true }),
@@ -95,7 +95,7 @@ export function parseSetCookie(setCookie: string): undefined | ResponseCookie {
 function compact<T>(t: T): T {
   const newT = {} as Partial<T>
   for (const key in t) {
-    if (t[key]) {
+    if (t[key] || t[key] === 0) {
       newT[key] = t[key]
     }
   }
