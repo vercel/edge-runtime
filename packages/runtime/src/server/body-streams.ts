@@ -95,8 +95,16 @@ function replaceRequestBody<T extends IncomingMessage>(
   return base
 }
 
-function isUint8ArrayChunk(value: any): value is Uint8Array {
-  return value?.constructor?.name == 'Uint8Array'
+function assertByteChunk(
+  reader: ReadableStreamDefaultReader,
+  value: any,
+): asserts value is Uint8Array {
+  if (value?.constructor?.name !== 'Uint8Array') {
+    const error = new TypeError('This ReadableStream did not return bytes.')
+    // A failed cancellation must not replace the chunk error.
+    reader.cancel(error).catch(() => {})
+    throw error
+  }
 }
 
 /**
@@ -107,30 +115,23 @@ function isUint8ArrayChunk(value: any): value is Uint8Array {
 export async function* consumeUint8ArrayReadableStream(
   body?: ReadableStream,
 ): AsyncGenerator<Uint8Array, void, unknown> {
-  const reader = body?.getReader()
-  if (reader) {
-    let error
-    try {
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) {
-          return
-        }
-
-        if (!isUint8ArrayChunk(value)) {
-          error = new TypeError('This ReadableStream did not return bytes.')
-          break
-        }
-        yield value
-      }
-    } finally {
-      if (error) {
-        reader.cancel(error)
-        throw error
-      } else {
-        reader.cancel()
-      }
+  if (!body) return
+  const reader = body.getReader()
+  let yielding = false
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) return
+      assertByteChunk(reader, value)
+      yielding = true
+      yield value
+      yielding = false
     }
+  } finally {
+    // Only an early exit at yield needs cancellation. Waiting for a tee'd
+    // branch to cancel could block the caller from consuming its sibling.
+    if (yielding) reader.cancel().catch(() => {})
+    reader.releaseLock()
   }
 }
 
@@ -165,12 +166,7 @@ export async function pipeBodyStreamToResponse(
       const { done, value } = await reader.read()
       if (done || cancellation) break
 
-      if (!isUint8ArrayChunk(value)) {
-        const error = new TypeError('This ReadableStream did not return bytes.')
-        reader.cancel(error)
-        throw error
-      }
-
+      assertByteChunk(reader, value)
       if (!res.write(value) && !cancellation) {
         await new Promise<void>((resolve) => {
           resolveDrain = resolve

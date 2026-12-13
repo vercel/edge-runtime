@@ -26,6 +26,21 @@ describe('consumeUint8ArrayReadableStream', () => {
     expect(pull).toBeCalledTimes(2)
     expect(cancel).toBeCalledTimes(1)
     expect(cancel).toBeCalledWith(undefined)
+    expect(readable.locked).toBe(false)
+  })
+
+  test('releases the reader after a failed read', async () => {
+    const error = new Error('read failed')
+    const body = new ReadableStream({
+      start(controller) {
+        controller.error(error)
+      },
+    })
+
+    await expect(consumeUint8ArrayReadableStream(body).next()).rejects.toBe(
+      error,
+    )
+    expect(body.locked).toBe(false)
   })
 })
 
@@ -84,3 +99,27 @@ describe('pipeBodyStreamToResponse', () => {
     expect(response.listenerCount('close')).toBe(0)
   })
 })
+
+test.each(['iterate', 'pipe'])(
+  '%s preserves the chunk error if cancellation fails',
+  async (mode) => {
+    const cancel = jest.fn(() => Promise.reject(new Error('cancel failed')))
+    const body = new ReadableStream({
+      start(controller) {
+        controller.enqueue('not bytes')
+      },
+      cancel,
+    })
+    const result =
+      mode === 'iterate'
+        ? consumeUint8ArrayReadableStream(body).next()
+        : pipeBodyStreamToResponse(body, new PassThrough())
+
+    await expect(result).rejects.toThrow(
+      'This ReadableStream did not return bytes.',
+    )
+    expect(cancel).toHaveBeenCalledWith(expect.any(TypeError))
+    expect(body.locked).toBe(false)
+    await new Promise<void>((resolve) => setImmediate(resolve))
+  },
+)
