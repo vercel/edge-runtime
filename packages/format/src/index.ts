@@ -73,18 +73,24 @@ export function createFormat(opts: FormatterOptions = {}) {
           const arg = args[index++]
           if (hasCustomSymbol(arg, customInspectSymbol)) {
             return format(arg[customInspectSymbol]({ format }))
-          } else if (
-            isDate(arg) ||
-            isError(arg) ||
-            kind(arg, 'bigint') ||
-            (kind(arg, 'object') &&
+          }
+          if (isDate(arg) || isError(arg) || kind(arg, 'bigint')) {
+            return format(arg)
+          }
+          try {
+            // Let String try valueOf and avoid reading a toString getter twice.
+            return String(arg)
+          } catch (error) {
+            if (
+              error instanceof TypeError &&
+              kind(arg, 'object') &&
               arg !== null &&
               !(Symbol.toPrimitive in arg) &&
-              typeof arg.toString !== 'function')
-          ) {
-            return format(arg)
-          } else {
-            return String(arg)
+              typeof arg.toString !== 'function'
+            ) {
+              return format(arg)
+            }
+            throw error
           }
         }
         case '%j':

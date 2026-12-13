@@ -203,6 +203,31 @@ it('formats a non-callable toString field as data for %s', () => {
   expect(format('%s', { toString: () => 'custom' })).toBe('custom')
 })
 
+it('preserves valueOf when toString is not callable for %s', () => {
+  expect(format('%s', { toString: null, valueOf: () => 42 })).toBe('42')
+})
+
+it('reads a custom toString getter once for %s', () => {
+  let reads = 0
+  const value = {
+    get toString() {
+      reads++
+      return () => 'custom'
+    },
+  }
+  expect(format('%s', value)).toBe('custom')
+  expect(reads).toBe(1)
+})
+
+it('propagates errors from custom string conversions for %s', () => {
+  const error = new TypeError('custom conversion failed')
+  const fail = () => {
+    throw error
+  }
+  expect(() => format('%s', { toString: fail })).toThrow(error)
+  expect(() => format('%s', { [Symbol.toPrimitive]: fail })).toThrow(error)
+})
+
 it('string (%s)', () => {
   expect(format('%s')).toBe('%s')
   expect(format('foo')).toBe('foo')
