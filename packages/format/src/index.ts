@@ -79,8 +79,8 @@ export function createFormat(opts: FormatterOptions = {}) {
             kind(arg, 'bigint') ||
             (kind(arg, 'object') &&
               arg !== null &&
-              !('toString' in arg) &&
-              !(Symbol.toPrimitive in arg))
+              !(Symbol.toPrimitive in arg) &&
+              typeof arg.toString !== 'function')
           ) {
             return format(arg)
           } else {

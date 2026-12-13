@@ -196,6 +196,13 @@ it('formats objects without a prototype for %s', () => {
   expect(format('%s', value)).toBe('custom')
 })
 
+it('formats a non-callable toString field as data for %s', () => {
+  const value = { toString: 'label' }
+  expect(format('%s', value)).toBe("{ toString: 'label' }")
+  expect(format('%s', { toString: null })).toBe('{ toString: null }')
+  expect(format('%s', { toString: () => 'custom' })).toBe('custom')
+})
+
 it('string (%s)', () => {
   expect(format('%s')).toBe('%s')
   expect(format('foo')).toBe('foo')
