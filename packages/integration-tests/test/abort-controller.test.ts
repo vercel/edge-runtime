@@ -110,6 +110,33 @@ describe('AbortSignal', () => {
     )
   })
 
+  it('clears onabort without removing a separately registered listener', () => {
+    const controller = new AbortController()
+    const { signal } = controller
+    const listener = jest.fn()
+
+    signal.addEventListener('abort', listener)
+    signal.onabort = listener
+    signal.onabort = null
+    controller.abort()
+
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(signal.onabort).toBeNull()
+  })
+
+  it('keeps the position of onabort when replacing its callback', () => {
+    const controller = new AbortController()
+    const { signal } = controller
+    const calls: string[] = []
+
+    signal.onabort = () => calls.push('original')
+    signal.addEventListener('abort', () => calls.push('listener'))
+    signal.onabort = () => calls.push('replacement')
+    controller.abort()
+
+    expect(calls).toEqual(['replacement', 'listener'])
+  })
+
   it('can use onabort to listen to event', async () => {
     const onabort = jest.fn()
     const signal = AbortSignal.timeout(100)

@@ -22,8 +22,13 @@ function createAbortSignal() {
   Object.setPrototypeOf(signal, AbortSignal.prototype)
   signal[kAborted] = false
   signal[kReason] = undefined
-  signal[kOnabort] = undefined
+  signal[kOnabort] = null
   return signal
+}
+
+// Keep the handler's position and identity separate from addEventListener calls.
+function dispatchOnAbort(event) {
+  this[kOnabort](event)
 }
 
 function abortSignalAbort(signal, reason) {
@@ -71,13 +76,13 @@ export class AbortSignal extends EventTarget {
   }
 
   set onabort(value) {
-    if (this[kOnabort]) {
-      this.removeEventListener('abort', this[kOnabort])
+    const handler = typeof value === 'function' ? value : null
+    if (handler && !this[kOnabort]) {
+      this.addEventListener('abort', dispatchOnAbort)
+    } else if (!handler && this[kOnabort]) {
+      this.removeEventListener('abort', dispatchOnAbort)
     }
-    if (value) {
-      this[kOnabort] = value
-      this.addEventListener('abort', this[kOnabort])
-    }
+    this[kOnabort] = handler
   }
 
   throwIfAborted() {
