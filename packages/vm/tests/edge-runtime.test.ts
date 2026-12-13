@@ -20,6 +20,17 @@ describe('Global primitives', () => {
     runtime = new EdgeVM()
   })
 
+  it.each(['gzip', 'deflate'])('round-trips %s streams', async (format) => {
+    const text = await runtime.evaluate(`
+      new Response(
+        new Response('hello streams').body
+          .pipeThrough(new CompressionStream('${format}'))
+          .pipeThrough(new DecompressionStream('${format}'))
+      ).text()
+    `)
+    expect(text).toBe('hello streams')
+  })
+
   it('EdgeRuntime', async () => {
     const runtime = new EdgeVM()
     {
@@ -51,7 +62,9 @@ describe('Global primitives', () => {
     { api: 'btoa' },
     { api: 'clearInterval' },
     { api: 'clearTimeout' },
+    { api: 'CompressionStream' },
     { api: 'console' },
+    { api: 'DecompressionStream' },
     { api: 'crypto' },
     { api: 'Crypto' },
     { api: 'CryptoKey' },
