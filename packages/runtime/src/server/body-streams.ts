@@ -167,11 +167,16 @@ export async function pipeBodyStreamToResponse(
       if (done || cancellation) break
 
       assertByteChunk(reader, value)
-      if (!res.write(value) && !cancellation) {
-        await new Promise<void>((resolve) => {
-          resolveDrain = resolve
-        })
+      try {
+        if (res.write(value) || cancellation) continue
+      } catch (error) {
+        // A synchronous write failure can leave the producer running without a reader.
+        reader.cancel(error).catch(() => {})
+        throw error
       }
+      await new Promise<void>((resolve) => {
+        resolveDrain = resolve
+      })
     }
   } finally {
     res.off('close', onClose)

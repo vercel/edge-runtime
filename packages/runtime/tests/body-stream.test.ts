@@ -83,6 +83,28 @@ describe('pipeBodyStreamToResponse', () => {
     expect(response.listenerCount('drain')).toBe(0)
   })
 
+  test('cancels the body with the write error if writing fails', async () => {
+    const error = new Error('write failed')
+    const cancel = jest.fn(() => Promise.reject(new Error('cancel failed')))
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array([42]))
+      },
+      cancel,
+    })
+    const response = new PassThrough()
+    jest.spyOn(response, 'write').mockImplementation(() => {
+      throw error
+    })
+
+    await expect(pipeBodyStreamToResponse(body, response)).rejects.toBe(error)
+    expect(cancel).toHaveBeenCalledTimes(1)
+    expect(cancel).toHaveBeenCalledWith(error)
+    expect(body.locked).toBe(false)
+    expect(response.listenerCount('drain')).toBe(0)
+    expect(response.listenerCount('close')).toBe(0)
+  })
+
   test('releases the reader and listeners after a normal response', async () => {
     const body = new ReadableStream<Uint8Array>({
       start(controller) {
