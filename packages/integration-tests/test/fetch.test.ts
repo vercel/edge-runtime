@@ -93,6 +93,29 @@ describe('fetch', () => {
     expect(json[name]).toBe(value)
   })
 
+  test('preserves redirect history when cloning a fetched response', async () => {
+    server = createServer((req, res) => {
+      if (req.url === '/') {
+        res.writeHead(302, { location: '/final' })
+      }
+      res.end('done')
+    })
+
+    const serverUrl = await listen(server)
+    const response = await fetch(serverUrl)
+    const clone = response.clone()
+
+    for (const result of [response, clone]) {
+      expect(result.redirected).toBe(true)
+      expect(result.url).toBe(new URL('/final', serverUrl).href)
+      if (isEdgeRuntime()) {
+        result.headers.set('x-test', 'mutable')
+        expect(result.headers.get('x-test')).toBe('mutable')
+      }
+      expect(await result.text()).toBe('done')
+    }
+  })
+
   test('perform a GET', async () => {
     server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
       if (req.method !== 'GET') {

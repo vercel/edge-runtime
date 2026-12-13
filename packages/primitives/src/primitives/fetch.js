@@ -2,6 +2,7 @@
 
 import { File } from 'node:buffer'
 import undici from 'undici'
+import { setHeadersGuard } from 'undici/lib/web/fetch/headers'
 
 import {
   fromInnerResponse,
@@ -36,14 +37,10 @@ Response.error = function () {
   return fromInnerResponse(makeNetworkError(), '')
 }
 
-/**
- * Add `duplex: 'half'` by default to all requests
- * Recreate the Response object with the undici Response object to allow mutable headers
- */
 async function fetch(resource, options) {
-  const res = await undici.fetch(resource, addDuplexToInit(options))
-  const response = new Response(res.body, res)
-  Object.defineProperty(response, 'url', { value: res.url })
+  const response = await undici.fetch(resource, addDuplexToInit(options))
+  // Rebuilding the response to make headers mutable loses its redirect history.
+  setHeadersGuard(response.headers, 'response')
   return response
 }
 
