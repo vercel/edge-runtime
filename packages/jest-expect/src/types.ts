@@ -84,17 +84,21 @@ export type JSONType =
 /** `toHaveJSONBody` parameters */
 export type JSONBodyParams = [body: JSONType]
 
+// Jest supplies void for direct assertions and Promise<void> for promise chains.
+// Only direct body assertions need a different return type.
+type BodyMatcherResult<R> = R extends void ? Promise<void> : R
+
 interface SharedMatchers<R = unknown> {
   /**
    * @see
    * [@edge-runtime/jest-environment#toHaveJSONBody](https://edge-runtime.vercel.app/packages/jest-environment#tohavejsonbody)
    */
-  toHaveJSONBody(...args: JSONBodyParams): R
+  toHaveJSONBody(...args: JSONBodyParams): BodyMatcherResult<R>
   /**
    * @see
    * [@edge-runtime/jest-environment#toHaveTextBody](https://edge-runtime.vercel.app/packages/jest-environment#tohavetextbody)
    */
-  toHaveTextBody(body: string): R
+  toHaveTextBody(body: string): BodyMatcherResult<R>
 }
 
 export interface ResponseMatchers<R = unknown> extends SharedMatchers<R> {

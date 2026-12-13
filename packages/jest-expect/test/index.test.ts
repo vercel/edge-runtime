@@ -66,6 +66,17 @@ describe('Response matchers', () => {
   })
 })
 
+test('body assertions return promises while status assertions are synchronous', async () => {
+  const response = Response.json({ ok: true })
+  const json: Promise<void> = expect(response).toHaveJSONBody({ ok: true })
+  const text: Promise<void> = expect(response).not.toHaveTextBody('other')
+  const status: void = expect(response).toHaveStatus(200)
+
+  expect(status).toBeUndefined()
+  await expect(json).resolves.toBeUndefined()
+  await expect(text).resolves.toBeUndefined()
+})
+
 describe('JSON body matching', () => {
   test('accepts mixed-case JSON media types with parameters', async () => {
     const request = new Request('https://example.org/', {
