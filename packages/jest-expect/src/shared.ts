@@ -13,7 +13,8 @@ expect.extend({
     const [body] = args
     const contentType = actual.headers.get('Content-Type')
 
-    if (!contentType?.includes('application/json')) {
+    const mediaType = contentType?.split(';', 1)[0].trim().toLowerCase()
+    if (mediaType !== 'application/json') {
       const type = actual instanceof Request ? 'request' : 'response'
       return {
         message: () =>
@@ -29,18 +30,10 @@ expect.extend({
     }
     const json = await actual.clone().json()
     const pass = this.equals(json, body)
-    if (pass) {
-      return {
-        message: () => `expected ${json} not to be ${body}`,
-        pass: true,
-      }
-    }
     return {
       message: () =>
-        `expected JSON body '${JSON.stringify(json)}' to be '${JSON.stringify(
-          body,
-        )}'`,
-      pass: false,
+        `expected JSON body '${JSON.stringify(json)}' ${pass ? 'not ' : ''}to be '${JSON.stringify(body)}'`,
+      pass,
     }
   },
   async toHaveTextBody(actual, body: string) {

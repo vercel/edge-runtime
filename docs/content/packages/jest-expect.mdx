@@ -42,18 +42,18 @@ expect(response).not.toHaveStatus(201)
 
 #### .toHaveJSONBody
 
-It checks if an HTTP request/response body is a JSON:
+This async matcher compares the parsed request or response body with the expected JSON value. It accepts the `application/json` media type regardless of case, including parameters such as `charset=utf-8`.
 
 ```js
 const response = Response.json({ hello: 'world' })
 
-expect(response).toHaveJSONBody({ hello: 'world' })
-expect(response).not.toHaveJSONBody({ foo: 'baz' })
+await expect(response).toHaveJSONBody({ hello: 'world' })
+await expect(response).not.toHaveJSONBody({ foo: 'baz' })
 ```
 
 #### .toHaveTextBody
 
-It checks if an HTTP request/response body is a text:
+This async matcher compares the request or response body with the expected text.
 
 ```js
 const request = new Request('http://example.com', {
@@ -61,6 +61,6 @@ const request = new Request('http://example.com', {
   body: 'Hello World',
 })
 
-expect(request).toHaveTextBody('hello world')
-expect(request).not.toHaveTextBody('foo bar')
+await expect(request).toHaveTextBody('Hello World')
+await expect(request).not.toHaveTextBody('foo bar')
 ```

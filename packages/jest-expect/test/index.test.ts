@@ -51,7 +51,6 @@ describe('Response matchers', () => {
     `)
 
     const json = { foo: 'bar' }
-    // @ts-expect-error See https://developer.mozilla.org/en-US/docs/Web/API/Response/json
     const response = Response.json(json)
 
     await expect(response).toHaveJSONBody(json)
@@ -64,5 +63,36 @@ describe('Response matchers', () => {
 
     await expect(response).toHaveTextBody(text)
     await expect(response).not.toHaveTextBody("Doesn't have this text")
+  })
+})
+
+describe('JSON body matching', () => {
+  test('accepts mixed-case JSON media types with parameters', async () => {
+    const request = new Request('https://example.org/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'Application/JSON; charset=utf-8' },
+      body: '{"ok":true}',
+    })
+    await expect(request).toHaveJSONBody({ ok: true })
+    expect(request.bodyUsed).toBe(false)
+  })
+
+  test.each(['application/jsonp', 'text/plain; note="application/json"'])(
+    'rejects %s even when the body contains valid JSON',
+    async (contentType) => {
+      const response = new Response('{"ok":true}', {
+        headers: { 'Content-Type': contentType },
+      })
+      await expect(
+        expect(response).toHaveJSONBody({ ok: true }),
+      ).rejects.toThrow('Expected response to have "Content-Type"')
+    },
+  )
+
+  test('shows the matching JSON in a failed negated assertion', async () => {
+    const response = Response.json({ ok: true })
+    await expect(
+      expect(response).not.toHaveJSONBody({ ok: true }),
+    ).rejects.toThrow('{"ok":true}')
   })
 })
