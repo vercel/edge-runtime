@@ -4,6 +4,25 @@
   "homepage": "https://edge-runtime.vercel.app/packages/primitives",
   "version": "6.0.0",
   "main": "dist/index.js",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "import": "./dist/index.mjs",
+      "default": "./dist/index.js"
+    },
+    "./load": {
+      "types": "./types/load.d.ts",
+      "default": "./dist/load.js"
+    },
+    "./dist": "./dist/index.js",
+    "./dist/*.js": "./dist/*.js",
+    "./dist/*.mjs": "./dist/*.mjs",
+    "./dist/*.txt": "./dist/*.txt",
+    "./dist/*": "./dist/*.js",
+    "./load/package": "./load/package.json",
+    "./package": "./package.json",
+    "./*": "./*"
+  },
   "repository": {
     "directory": "packages/primitives",
     "type": "git",
@@ -42,7 +61,8 @@
     "build": "ts-node scripts/build.ts",
     "clean:build": "rm -rf dist",
     "clean:node": "rm -rf node_modules",
-    "prebuild": "pnpm run clean:build"
+    "prebuild": "pnpm run clean:build",
+    "test": "node --test test/exports.test.mjs"
   },
   "license": "MIT",
   "publishConfig": {

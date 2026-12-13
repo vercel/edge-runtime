@@ -37,3 +37,12 @@ console.log(primitives)
 //   …
 // }
 ```
+
+Native ES modules can also import individual primitives. Named imports use the same constructors as the default export.
+
+```js
+import { Request, Response } from '@edge-runtime/primitives'
+
+const request = new Request('https://example.org/')
+const response = new Response(request.url)
+```
