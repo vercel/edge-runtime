@@ -1,4 +1,4 @@
-import type { Readable } from 'node:stream'
+import { finished, type Readable } from 'node:stream'
 
 interface Dependencies {
   ReadableStream: typeof ReadableStream
@@ -8,17 +8,27 @@ interface Dependencies {
 export function buildToReadableStream(dependencies: Dependencies) {
   const { ReadableStream, Uint8Array } = dependencies
   return function toReadableStream(stream: Readable): ReadableStream {
+    let controller: ReadableStreamDefaultController | undefined
+    const onData = (chunk: Uint8Array) => {
+      controller?.enqueue(new Uint8Array([...new Uint8Array(chunk)]))
+    }
+
     return new ReadableStream({
-      start(controller) {
-        stream.on('data', (chunk) => {
-          controller.enqueue(new Uint8Array([...new Uint8Array(chunk)]))
+      start(target) {
+        controller = target
+        const cleanup = finished(stream, { writable: false }, (error) => {
+          cleanup()
+          stream.off('data', onData)
+          if (error) controller?.error(error)
+          else controller?.close()
         })
-        stream.on('end', () => {
-          controller.close()
-        })
-        stream.on('error', (err) => {
-          controller.error(err)
-        })
+        stream.on('data', onData)
+      },
+      cancel() {
+        // Let incoming requests drain without destroying the response socket.
+        // Keep observing errors until the Node stream finishes.
+        controller = undefined
+        stream.off('data', onData)
       },
     })
   }
