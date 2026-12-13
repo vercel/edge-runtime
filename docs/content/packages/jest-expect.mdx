@@ -30,7 +30,7 @@ To include the TypeScript types, add the following in your `tsconfig.json` file:
 
 #### .toHaveStatus
 
-It checks for HTTP status code or message correctness:
+Use a number to match an exact response status code or a label to match a range. The labels are `Informational` (1xx), `Successful` (2xx), `Redirection` (3xx), `Client Error` (4xx), and `Server Error` (5xx).
 
 ```js
 const response = new Response('OK')
@@ -38,6 +38,9 @@ const response = new Response('OK')
 expect(response).toHaveStatus(200)
 expect(response).toHaveStatus('Successful')
 expect(response).not.toHaveStatus(201)
+
+const failure = new Response('Internal Server Error', { status: 500 })
+expect(failure).toHaveStatus('Server Error')
 ```
 
 #### .toHaveJSONBody

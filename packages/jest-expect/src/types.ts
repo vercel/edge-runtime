@@ -70,7 +70,7 @@ export type Status =
   | 'Client Error'
   | 'Server Error'
 
-/** `toHaveStatusCode` parameters */
+/** `toHaveStatus` parameters */
 export type StatusParams = [status: StatusCode | Status]
 
 export type JSONType =
@@ -100,15 +100,15 @@ interface SharedMatchers<R = unknown> {
 export interface ResponseMatchers<R = unknown> extends SharedMatchers<R> {
   /**
    * @description
-   * Assert whether a response has a specific status code or status type.
+   * Assert whether a response has a specific status code or belongs to a status range.
    * @example
    *
    * expect(new Response("OK", { status: 200 })).toHaveStatus(200)
    * expect(new Response("OK", { status: 200 })).toHaveStatus("Successful")
-   * expect(new Response("Internal Server Error"), {status: 500}).toHaveStatus("Server Error")
+   * expect(new Response("Internal Server Error", { status: 500 })).toHaveStatus("Server Error")
    * expect(new Response("OK")).not.toHaveStatus(201)
    * @see
-   * [@edge-runtime/jest-environment#toHaveStatus](https://edge-runtime.vercel.app/packages/jest-environment#tohavestatus)
+   * [@edge-runtime/jest-expect#toHaveStatus](https://edge-runtime.vercel.app/packages/jest-expect#tohavestatus)
    */
   toHaveStatus(...args: StatusParams): R
 }
@@ -120,7 +120,6 @@ declare global {
     interface Expect extends RequestMatchers, ResponseMatchers {}
     interface Matchers<R> extends RequestMatchers<R>, ResponseMatchers<R> {}
     interface InverseAsymmetricMatchers
-      extends RequestMatchers,
-        ResponseMatchers {}
+      extends RequestMatchers, ResponseMatchers {}
   }
 }
