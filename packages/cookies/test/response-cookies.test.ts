@@ -287,3 +287,24 @@ test('parse max-age from set-cookie', () => {
   expect(cookies.get('foo')?.value).toBe('bar')
   expect(cookies.get('foo')?.maxAge).toBe(1000)
 })
+
+test('preserve Max-Age=0 when updating another cookie', () => {
+  const deletion = 'theme=; Path=/; Max-Age=0'
+  const headers = new Headers({ 'set-cookie': deletion })
+  const cookies = new ResponseCookies(headers)
+
+  cookies.set('locale', 'en')
+
+  expect(headers.getSetCookie()).toEqual([deletion, 'locale=en; Path=/'])
+  expect(cookies.get('theme')?.maxAge).toBe(0)
+})
+
+test.each(['', ' ', 'invalid', '0x0', '0.0', '0e1'])(
+  'ignore invalid Max-Age=%s',
+  (value) => {
+    const headers = new Headers({
+      'set-cookie': `theme=dark; Max-Age=${value}; Path=/`,
+    })
+    expect(new ResponseCookies(headers).get('theme')?.maxAge).toBeUndefined()
+  },
+)
