@@ -12,7 +12,6 @@ export const ArrayPrototypeFilter = Array.prototype.filter
 export const ArrayPrototypePush = Array.prototype.push
 export const DatePrototypeGetTime = Date.prototype.getTime
 export const DatePrototypeToISOString = Date.prototype.toISOString
-export const ObjectGetOwnPropertyDescriptors = Object.getOwnPropertyDescriptors
 export const ObjectGetOwnPropertyNames = Object.getOwnPropertyNames
 export const ObjectGetOwnPropertySymbols = Object.getOwnPropertySymbols
 export const ObjectKeys = Object.keys
@@ -62,26 +61,26 @@ export const enum PropertyFilter {
 }
 
 export function getOwnNonIndexProperties(
-  object: object,
+  object: unknown[] | TypedArray,
   filter: PropertyFilter,
-): Array<string | symbol> {
-  const indexes =
-    Array.isArray(object) || isTypedArray(object)
-      ? new Set([...object.keys()].map((v) => v.toString()))
-      : undefined
-  return Object.entries(ObjectGetOwnPropertyDescriptors(object))
-    .filter(([key, desc]) => {
-      if (indexes && indexes.has(key)) {
-        return false
-      }
-
-      if (filter === PropertyFilter.ONLY_ENUMERABLE && !desc.enumerable) {
-        return false
-      }
-
-      return true
-    })
-    .map(([key]) => key)
+): string[] {
+  const length = Array.isArray(object)
+    ? object.length
+    : TypedArrayPrototypeGetLength.call(object)
+  const keys =
+    filter === PropertyFilter.ONLY_ENUMERABLE
+      ? ObjectKeys(object)
+      : ObjectGetOwnPropertyNames(object)
+  return keys.filter((key) => {
+    // Only canonical indices are formatted separately. Keep names like "01".
+    const index = Number(key)
+    return !(
+      Number.isInteger(index) &&
+      index >= 0 &&
+      index < length &&
+      String(index) === key
+    )
+  })
 }
 
 export const isTypedArray = (value: unknown): value is TypedArray =>

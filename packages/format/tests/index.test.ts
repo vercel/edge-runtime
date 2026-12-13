@@ -2,6 +2,23 @@ import { createFormat } from '../dist'
 
 const format = createFormat()
 
+it('inspects arrays with an own keys property', () => {
+  const array = Object.assign([1], { keys: 'label', '01': 2 })
+  expect(format(array)).toBe("[ 1, keys: 'label', 01: 2 ]")
+
+  const hidden = Object.defineProperty([1], 'keys', { value: 2 })
+  expect(format(hidden)).toBe('[ 1 ]')
+  expect(format('%o', hidden)).toBe('[ 1, length: 1, keys: 2 ]')
+
+  const bytes = Object.defineProperty(new Uint8Array([2]), 'keys', {
+    enumerable: true,
+    get() {
+      throw new Error('unexpected getter call')
+    },
+  })
+  expect(format(bytes)).toBe('Uint8Array(1) [ 2, keys: [Getter] ]')
+})
+
 it('first argument', () => {
   expect(format()).toBe('')
   expect(format('')).toBe('')
