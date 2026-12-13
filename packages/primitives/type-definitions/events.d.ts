@@ -3,7 +3,7 @@ import type { EventTarget } from 'event-target-shim'
 declare const EventTargetConstructor: typeof EventTarget
 declare const EventConstructor: typeof Event
 
-export declare class FetchEvent {
+export declare class FetchEvent extends Event {
   request: Request
   response: Response | null
   awaiting: Set<Promise<void>>
@@ -12,8 +12,13 @@ export declare class FetchEvent {
   waitUntil(promise: Promise<void>): void
 }
 
-export {
-  EventConstructor as Event,
-  EventTargetConstructor as EventTarget,
-  EventTarget as PromiseRejectionEvent,
+export declare class PromiseRejectionEvent extends Event {
+  promise: Promise<unknown>
+  reason: unknown
+  constructor(
+    type: string,
+    init: { promise: Promise<unknown>; reason?: unknown },
+  )
 }
+
+export { EventConstructor as Event, EventTargetConstructor as EventTarget }

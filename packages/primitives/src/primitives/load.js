@@ -53,7 +53,6 @@ export function load(scopedContext = {}) {
     Event,
     EventTarget,
     FetchEvent: eventsImpl.FetchEvent,
-    // @ts-expect-error we need to add this to the type definitions maybe
     PromiseRejectionEvent: eventsImpl.PromiseRejectionEvent,
   })
 
