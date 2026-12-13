@@ -1,66 +1,67 @@
-import { Callout } from 'nextra-theme-docs'
-
 # Edge Runtime Node Utils
 
-The **@edge-runtime/node-utils** package contains utilities to run web compliant code into a Node.js environment.
+Use **@edge-runtime/node-utils** to run web request handlers in a Node.js HTTP server.
 
 ## Installation
 
 ```sh npm2yarn
-npm install @edge-runtime/node-utils
+npm install @edge-runtime/node-utils @edge-runtime/primitives
 ```
 
 This package includes built-in TypeScript support.
 
 ## Usage
 
+This TypeScript example uses ES modules and the built-in `fetch` in Node.js 18 or later.
+
 ```ts
 import { once } from 'node:events'
 import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { buildToNodeHandler } from '@edge-runtime/node-utils'
+import primitives from '@edge-runtime/primitives'
 
-// 1. builds a transformer, using Node.js@18 globals, and a base url for URL constructor.
-const transformToNode = buildToNodeHandler(global, {
-  defaultOrigin: 'http://example.com',
-})
-
-const server = await createServer(
-  // 2. takes an web compliant request handler, that uses Web globals like Request and Response,
-  // and turn it into a Node.js compliant request handler.
-  transformToNode(async (req: Request) => new Response(req.body)),
+const transformToNode = buildToNodeHandler(
+  { ...primitives, Uint8Array },
+  { defaultOrigin: 'http://localhost' },
 )
 
-// 3. start the node.js server
-server.listen()
+const server = createServer(
+  transformToNode((req) => new primitives.Response(req.body)),
+)
+
+server.listen(0, 'localhost')
 await once(server, 'listening')
 
-// 4. invoke the request handler
-const response = await fetch(
-  `http://localhost:${(server.address() as AddressInfo).port}`,
-  { method: 'POST', body: 'hello world' },
-)
-
-console.log(await response.text()) // is 'hello world'
-await server.close()
+try {
+  const { port } = server.address() as AddressInfo
+  const response = await fetch(`http://localhost:${port}`, {
+    method: 'POST',
+    body: 'hello world',
+  })
+  console.log(await response.text()) // hello world
+} finally {
+  server.close()
+}
 ```
 
 ## API
 
 ### buildToNodeHandler(dependencies, options): toNodeHandler(handler: WebHandler): NodeHandler
 
-Builds a transformer function to turn an web compliant request handler:
+Converts a web request handler with this signature
 
 ```
-(req: Request) => Promise<Response> | Response | null | undefined`
+(req: Request, event: FetchEvent) => Promise<Response> | Response | null | undefined
 ```
 
-into a Node.js compliant [request handler](https://nodejs.org/api/http.html#httpcreateserveroptions-requestlistener):
+into a Node.js [request handler](https://nodejs.org/api/http.html#httpcreateserveroptions-requestlistener) with this signature.
 
 ```
 (req: IncomingMessage, res: ServerResponse) => Promise<void> | void
 ```
 
-**Limitation:** it does support the web handler second parameter, so `waitUntil` is not implemented yet.
+The web handler receives a `FetchEvent` as its second argument. The adapter sends the response without waiting for promises passed to `event.waitUntil()`.
 
 #### dependencies: object
 
@@ -72,26 +73,7 @@ List of Web globals used by the transformer function:
 - [Uint8Array](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array)
 - [FetchEvent](https://developer.mozilla.org/en-US/docs/Web/API/FetchEvent)
 
-When running in Node.js 18+ (or Node.js 16 with [--experimental-fetch](https://nodejs.org/docs/latest-v16.x/api/cli.html#node_optionsoptions)), you may pass the ones from `global` scope.
-
-```js
-import { buildToNodeHandler } from '@edge-runtime/node-utils'
-
-buildToNodeHandler(globals, {
-  /* ... options */
-})
-```
-
-Otherwise, you can reuse primitives from [@edge-runtime/primitives](/packages/primitives)
-
-```js
-import { buildToNodeHandler } from '@edge-runtime/node-utils'
-import * as primitives from '@edge-runtime/primitives'
-
-buildToNodeHandler(primitives, {
-  /* ... options */
-})
-```
+Node.js does not provide a global `FetchEvent`. In ES modules, use the default import from [@edge-runtime/primitives](/packages/primitives) and supply the global `Uint8Array` as shown in the [usage example](#usage).
 
 #### options: object
 
@@ -102,17 +84,13 @@ Options used to build the transformer function, including:
 The incoming [`host` header](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/host) is used when turning the incoming request relative url into a full [Request.url](https://developer.mozilla.org/en-US/docs/Web/API/Request/url) string.
 In case no host is provided, this default origin will be used instead.
 
-### buildToRequest(dependencies, options): toRequest(request: IncomingMessage, options: object): Request
+### buildToRequest(dependencies): toRequest(request: IncomingMessage, options: object): Request
 
-Builds a transformer function to turn a Node.js [IncomingMessage](https://nodejs.org/api/http.html#class-httpincomingmessage) into a Web [Request].
-It needs globals Web contstructor a [dependencies](#dependencies-object), as well as [options](#options-object) to handle incoming url.
+Pass the [dependencies](#dependencies-object) to `buildToRequest`. The returned function takes a Node.js [IncomingMessage](https://nodejs.org/api/http.html#class-httpincomingmessage) and [options](#options-object) and returns a web `Request`.
 
 ### buildToFetchEvent(dependencies): toFetchEvent(request: Request): FetchEvent
 
-Builds a transformer function to build a fetch event from a web [Request].
-The returned event is linked to provided request, and has a mocked [waitUntil()](https://developer.mozilla.org/en-US/docs/Web/API/ExtendableEvent/waitUntil) method, which throws on access.
-
-It needs globals Web constructor a [dependencies](#dependencies-object).
+The returned function creates a fetch event for the given request using the `FetchEvent` constructor supplied in [dependencies](#dependencies-object).
 
 ### toOutgoingHeaders(headers: Headers): OutgoingHttpHeaders
 
