@@ -2,8 +2,8 @@ import { createServer } from 'http'
 import listen from 'test-listen'
 import type { EdgeVM as IEdgeRuntime } from '../src/edge-vm'
 
-async function withOrigin(run: (url: string) => Promise<void>) {
-  const origin = createServer((_, res) => res.end('pong'))
+async function withOrigin(run: (url: string) => Promise<void>, body = 'pong') {
+  const origin = createServer((_, res) => res.end(body))
   try {
     await run(await listen(origin))
   } finally {
@@ -213,10 +213,12 @@ describe('General behaviour', () => {
 describe('Behaviour of some pre-defined APIs', () => {
   describe('`fetch`', () => {
     it('works when parsing a response as text', async () => {
-      const html = await new EdgeVM().evaluate(
-        `fetch('https://example.vercel.sh').then(res => res.text())`,
-      )
-      expect(html.startsWith('<!doctype html>')).toBe(true)
+      await withOrigin(async (origin) => {
+        const html = await new EdgeVM().evaluate(
+          `fetch('${origin}').then(res => res.text())`,
+        )
+        expect(html).toBe('<!doctype html><title>Edge</title>')
+      }, '<!doctype html><title>Edge</title>')
     })
 
     it('works when using the `Headers` global primitive', async () => {

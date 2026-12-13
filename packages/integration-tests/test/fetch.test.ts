@@ -214,7 +214,10 @@ describe('fetch', () => {
   })
 
   guard(it, isEdgeRuntime)('sets headers unsupported in undici', async () => {
-    const url = new URL('/', 'https://example.vercel.sh')
+    server = createServer((req, res) => {
+      res.end(JSON.stringify(req.headers))
+    })
+    const url = new URL(await listen(server))
     const response = await fetch(url, {
       headers: {
         Connection: 'keep-alive',
@@ -222,6 +225,10 @@ describe('fetch', () => {
       },
     })
     expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({
+      connection: 'keep-alive',
+      'keep-alive': 'timeout=5, max=1000',
+    })
   })
 
   guard(it, isEdgeRuntime)(
