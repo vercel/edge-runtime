@@ -1,21 +1,7 @@
 const kSignal = Symbol('kSignal')
 const kAborted = Symbol('kAborted')
 const kReason = Symbol('kReason')
-const kName = Symbol('kName')
 const kOnabort = Symbol('kOnabort')
-
-// this polyfill is heavily inspired from @flemist/abort-controller
-// @see https://github.com/NikolayMakhonin/abort-controller/tree/master/src/original
-export class DOMException extends Error {
-  constructor(message, name) {
-    super(message)
-    this[kName] = name
-  }
-
-  get name() {
-    return this[kName]
-  }
-}
 
 function createAbortSignal() {
   const signal = new EventTarget()

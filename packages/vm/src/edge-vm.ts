@@ -118,6 +118,11 @@ const transferableConstructors = [
 ] as const
 
 function patchInstanceOf(item: string, ctx: any) {
+  // A host such as Jest can supply DOMException from a third realm whose
+  // Error constructor differs from both the host and the EdgeVM constructors.
+  if (item === 'Error') {
+    ctx[Symbol.for('node:DOMException')] = DOMException
+  }
   // @ts-ignore
   ctx[Symbol.for(`node:${item}`)] = eval(item)
 
@@ -129,7 +134,8 @@ function patchInstanceOf(item: string, ctx: any) {
             const nodeTarget = globalThis[Symbol.for('node:${item}')];
             if (nodeTarget) {
               return function(instance) {
-                return instance instanceof target || instance instanceof nodeTarget;
+                return instance instanceof target || instance instanceof nodeTarget ||
+                  ('${item}' === 'Error' && instance instanceof globalThis[Symbol.for('node:DOMException')]);
               };
             } else {
               throw new Error('node target must exist')
