@@ -54,7 +54,8 @@ export function createHandler<T extends EdgeContext>(options: Options<T>) {
 
         const waitUntil = response.waitUntil()
         awaiting.add(waitUntil)
-        waitUntil.finally(() => awaiting.delete(waitUntil))
+        const cleanup = () => awaiting.delete(waitUntil)
+        waitUntil.then(cleanup, cleanup)
 
         res.statusCode = response.status
         res.statusMessage = response.statusText

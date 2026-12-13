@@ -161,6 +161,29 @@ test('allows to wait for effects created with waitUntil', async () => {
   expect(resolved).toContain('done')
 })
 
+test('reports a rejected waitUntil effect once and clears it', async () => {
+  const runtime = new EdgeRuntime()
+  runtime.evaluate(`
+    addEventListener('fetch', event => {
+      event.waitUntil(new Promise((_, reject) => {
+        globalThis.failEffect = () => reject(new Error('effect failed'))
+      }))
+      event.respondWith(new Response('ok'))
+    })
+  `)
+
+  server = await runServer({ runtime })
+  const response = await fetch(server.url)
+  expect(await response.text()).toBe('ok')
+
+  const pending = server.waitUntil()
+  runtime.evaluate('failEffect()')
+  await expect(pending).rejects.toThrow('effect failed')
+  // Give Node a turn to report any unhandled rejection from cleanup.
+  await new Promise((resolve) => setImmediate(resolve))
+  await expect(server.waitUntil()).resolves.toEqual([])
+})
+
 test(`do not fail writing to the response socket Uint8Array`, async () => {
   const runtime = new EdgeRuntime()
   runtime.evaluate(`

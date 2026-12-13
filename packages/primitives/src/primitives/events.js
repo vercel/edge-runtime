@@ -12,7 +12,8 @@ export class FetchEvent extends Event {
 
   waitUntil = (promise) => {
     this.awaiting.add(promise)
-    promise.finally(() => this.awaiting.delete(promise))
+    const cleanup = () => this.awaiting.delete(promise)
+    promise.then(cleanup, cleanup)
   }
 }
 
