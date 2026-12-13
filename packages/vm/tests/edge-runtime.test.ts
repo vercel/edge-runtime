@@ -157,8 +157,7 @@ describe('Global primitives', () => {
       return `!!${api}`
     })()
 
-    const value = runtime.evaluate(assertion)
-    expect(value).toBeDefined()
+    expect(runtime.evaluate(assertion)).toBe(true)
   })
 })
 describe('General behaviour', () => {
