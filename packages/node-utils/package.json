@@ -23,8 +23,10 @@
     "utils",
     "web"
   ],
+  "dependencies": {
+    "@edge-runtime/primitives": "workspace:*"
+  },
   "devDependencies": {
-    "@edge-runtime/primitives": "workspace:*",
     "@types/test-listen": "1.1.2",
     "test-listen": "1.1.0",
     "tsup": "8"

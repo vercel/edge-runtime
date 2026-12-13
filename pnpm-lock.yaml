@@ -170,10 +170,11 @@ importers:
         version: link:../jest-environment
 
   packages/node-utils:
-    devDependencies:
+    dependencies:
       '@edge-runtime/primitives':
         specifier: workspace:*
         version: link:../primitives
+    devDependencies:
       '@types/test-listen':
         specifier: 1.1.2
         version: 1.1.2
