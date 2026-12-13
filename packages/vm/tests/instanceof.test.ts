@@ -11,6 +11,8 @@ it('DOMException', async () => {
     const error = new DOMException()
 
     return {
+      name: error.name,
+      code: error.code,
       '.constructor.name': error.constructor.name,
       'instanceof DOMException': error instanceof DOMException,
       'instanceof Error': error instanceof Error,
@@ -22,10 +24,19 @@ it('DOMException', async () => {
   )
 
   expect(v).toEqual<typeof v>({
+    name: 'Error',
+    code: 0,
     '.constructor.name': 'DOMException',
     'instanceof DOMException': true,
     'instanceof Error': true,
   })
+})
+
+it('recognizes DOMExceptions from built-in APIs', () => {
+  const runtime = new EdgeVM()
+  expect(() => runtime.evaluate("atob('!')")).toThrow(
+    runtime.context.DOMException,
+  )
 })
 
 it('AbortController', async () => {
@@ -42,6 +53,7 @@ it('AbortController', async () => {
     )
 
     return {
+      code: err.code,
       '.constructor.name': err.constructor.name,
       'instanceof DOMException': err instanceof DOMException,
       'instanceof Error': err instanceof Error,
@@ -57,6 +69,7 @@ it('AbortController', async () => {
     '.constructor.name': 'DOMException',
     'instanceof DOMException': true,
     'instanceof Error': true,
+    code: DOMException.ABORT_ERR,
     'signal instanceof AbortSignal': true,
   })
 })
