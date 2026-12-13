@@ -1,3 +1,5 @@
+import { fetchHtml } from './fetch-html'
+
 describe('body', () => {
   test('throws when the body was directly consumed', async () => {
     expect.assertions(9)
@@ -205,7 +207,7 @@ describe('body', () => {
   })
 
   test('streams Uint8Array that can be decoded into a string', async () => {
-    const response = await fetch('https://example.vercel.sh')
+    const response = await fetchHtml()
     const reader = response.body!.getReader()
     let value: string = ''
     const decoder = new TextDecoder()
