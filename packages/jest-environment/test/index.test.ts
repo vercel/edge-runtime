@@ -2,6 +2,10 @@
  * @jest-environment ./dist
  */
 
+test('installs globals from the Jest project config', () => {
+  expect(Reflect.get(globalThis, 'projectLabel')).toBe('edge')
+})
+
 test('TextEncoder references the same global Uint8Array constructor', () => {
   expect(new TextEncoder().encode('abc')).toBeInstanceOf(Uint8Array)
 })
