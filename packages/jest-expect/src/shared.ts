@@ -32,7 +32,7 @@ expect.extend({
     const pass = this.equals(json, body)
     return {
       message: () =>
-        `expected JSON body '${JSON.stringify(json)}' ${pass ? 'not ' : ''}to be '${JSON.stringify(body)}'`,
+        `expected JSON body ${this.utils.printReceived(json)} ${pass ? 'not ' : ''}to be ${this.utils.printExpected(body)}`,
       pass,
     }
   },

@@ -100,10 +100,17 @@ describe('JSON body matching', () => {
     },
   )
 
+  test('shows nested asymmetric matchers in JSON failures', async () => {
+    const response = Response.json({ user: { id: 'unknown' } })
+    await expect(
+      expect(response).toHaveJSONBody({ user: { id: expect.any(Number) } }),
+    ).rejects.toThrow('Any<Number>')
+  })
+
   test('shows the matching JSON in a failed negated assertion', async () => {
     const response = Response.json({ ok: true })
     await expect(
       expect(response).not.toHaveJSONBody({ ok: true }),
-    ).rejects.toThrow('{"ok":true}')
+    ).rejects.toThrow('{"ok": true}')
   })
 })
