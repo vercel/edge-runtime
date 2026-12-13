@@ -2,6 +2,8 @@ declare const AbortControllerConstructor: typeof AbortController
 
 declare const DOMExceptionConstructor: typeof DOMException
 
+type AbortSignal = globalThis.AbortSignal
+
 // Support instanceof narrowing without exposing the illegal constructor.
 declare const AbortSignal: (abstract new () => AbortSignal) & {
   readonly prototype: AbortSignal

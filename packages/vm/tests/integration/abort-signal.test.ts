@@ -1,3 +1,4 @@
+import type { AbortSignal as Signal } from '@edge-runtime/primitives'
 import { EdgeVM } from '../../src'
 
 test('AbortSignal.abort retains the supplied reason', () => {
@@ -14,7 +15,9 @@ test('AbortSignal.abort retains the supplied reason', () => {
 
 test('AbortSignal instances come from controllers or static methods', () => {
   const { AbortController, AbortSignal } = new EdgeVM().context
-  const signal: InstanceType<typeof AbortSignal> = new AbortController().signal
+  const signal: Signal = new AbortController().signal
+  const aborted: InstanceType<typeof AbortSignal> = AbortSignal.abort()
+  expect(aborted.aborted).toBe(true)
   expect(signal).toBeInstanceOf(AbortSignal)
   expect(AbortSignal.prototype.throwIfAborted).toBe(signal.throwIfAborted)
   // @ts-expect-error AbortSignal has no public constructor
