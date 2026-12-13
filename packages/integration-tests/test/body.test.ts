@@ -81,26 +81,27 @@ describe('body', () => {
     formData.append('metadata', blob)
 
     const res = new Response(formData)
-    const text = await res?.text()
+    // Node appends a final CRLF after the closing boundary. Edge omits it.
+    const text = (await res.text()).replace(/\r\n$/, '')
 
-    expect(text.replace(/formdata-undici-0\d+/g, 'formdata-unidici-0.1234'))
+    expect(text.replace(/formdata-undici-0\d+/g, 'formdata-undici-0.1234'))
       .toMatchInlineSnapshot(`
-    "------formdata-unidici-0.1234
+    "------formdata-undici-0.1234
     Content-Disposition: form-data; name="name"
 
     John
-    ------formdata-unidici-0.1234
+    ------formdata-undici-0.1234
     Content-Disposition: form-data; name="lastname"
 
     Doe
-    ------formdata-unidici-0.1234
+    ------formdata-undici-0.1234
     Content-Disposition: form-data; name="metadata"; filename="blob"
     Content-Type: application/json
 
     {
       "hello": "world"
     }
-    ------formdata-unidici-0.1234--"
+    ------formdata-undici-0.1234--"
   `)
   })
 
