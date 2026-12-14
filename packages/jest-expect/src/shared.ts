@@ -7,6 +7,21 @@ export function assertRequestOrResponse(
   throw new Error('Expected a Request or Response instance')
 }
 
+function matchBody(
+  context: jest.MatcherContext,
+  type: 'JSON' | 'text',
+  received: unknown,
+  expected: unknown,
+) {
+  const pass = context.equals(received, expected, context.customTesters)
+  const { printReceived, printExpected } = context.utils
+  return {
+    message: () =>
+      `expected ${type} body ${printReceived(received)} ${pass ? 'not ' : ''}to be ${printExpected(expected)}`,
+    pass,
+  }
+}
+
 expect.extend({
   async toHaveJSONBody(actual, ...args: JSONBodyParams) {
     assertRequestOrResponse(actual)
@@ -29,26 +44,11 @@ expect.extend({
       }
     }
     const json = await actual.clone().json()
-    const pass = this.equals(json, body, this.customTesters)
-    return {
-      message: () =>
-        `expected JSON body ${this.utils.printReceived(json)} ${pass ? 'not ' : ''}to be ${this.utils.printExpected(body)}`,
-      pass,
-    }
+    return matchBody(this, 'JSON', json, body)
   },
   async toHaveTextBody(actual, body: string) {
     assertRequestOrResponse(actual)
     const text = await actual.clone().text()
-    const pass = this.equals(text, body, this.customTesters)
-    if (pass) {
-      return {
-        message: () => `expected ${text} not to be ${body}`,
-        pass: true,
-      }
-    }
-    return {
-      message: () => `expected text body '${text}' to be '${body}'`,
-      pass: false,
-    }
+    return matchBody(this, 'text', text, body)
   },
 })

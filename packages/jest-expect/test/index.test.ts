@@ -16,7 +16,7 @@ describe('Request matchers', () => {
     await expect(
       expect(request1).toHaveTextBody('Does not have this text'),
     ).rejects.toThrowErrorMatchingInlineSnapshot(
-      `"expected text body '' to be 'Does not have this text'"`,
+      `"expected text body "" to be "Does not have this text""`,
     )
 
     const text = 'Does have this text'
@@ -64,6 +64,23 @@ describe('Response matchers', () => {
     await expect(response).toHaveTextBody(text)
     await expect(response).not.toHaveTextBody("Doesn't have this text")
   })
+})
+
+test('shows the expected substring in text body failures', async () => {
+  const response = new Response('ready')
+  await expect(
+    expect(response).toHaveTextBody(expect.stringContaining('done')),
+  ).rejects.toThrow('StringContaining "done"')
+})
+
+test('shows the matching pattern in negated text body failures', async () => {
+  const request = new Request('https://example.org/', {
+    method: 'POST',
+    body: 'ready',
+  })
+  await expect(
+    expect(request).not.toHaveTextBody(expect.stringMatching(/^rea/)),
+  ).rejects.toThrow('not to be StringMatching /^rea/')
 })
 
 test('body assertions return promises while status assertions are synchronous', async () => {
