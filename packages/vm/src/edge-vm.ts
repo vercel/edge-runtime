@@ -303,6 +303,9 @@ export type EdgeContext = VMContext & {
   ReadableStreamDefaultReader: typeof EdgePrimitives.ReadableStreamDefaultReader
   Request: typeof EdgePrimitives.Request
   Response: typeof EdgePrimitives.Response
+  clearInterval: typeof clearInterval
+  clearTimeout: typeof clearTimeout
+  queueMicrotask: typeof queueMicrotask
   setTimeout: typeof EdgePrimitives.setTimeout
   setInterval: typeof EdgePrimitives.setInterval
   structuredClone: typeof EdgePrimitives.structuredClone

@@ -37,3 +37,19 @@ console.log(primitives)
 //   …
 // }
 ```
+
+### Timer arguments
+
+`setTimeout` and `setInterval` return numeric IDs and pass arguments after the delay to the callback in order. To use a default value before a later argument, pass `undefined` in its position. In TypeScript, annotate the default parameter so its type includes the value supplied by the initializer.
+
+```ts
+import { setTimeout } from '@edge-runtime/primitives'
+
+setTimeout(
+  (label: string = 'tick', count: number) => console.log(label, count),
+  0,
+  undefined,
+  42,
+)
+// Logs "tick 42"
+```
