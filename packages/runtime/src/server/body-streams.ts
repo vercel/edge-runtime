@@ -167,6 +167,9 @@ export async function pipeBodyStreamToResponse(
     onStop()
   }
 
+  // A body can fail while the writable is blocked. Wake the drain waiter
+  // so the next read reports the error without waiting for another write.
+  reader.closed.catch(onDrain)
   res.once('error', onError)
   res.on('drain', onDrain)
   res.once('finish', onStop)

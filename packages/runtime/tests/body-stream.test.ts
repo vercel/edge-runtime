@@ -112,6 +112,30 @@ describe('pipeBodyStreamToResponse', () => {
     expect(body.locked).toBe(false)
   })
 
+  test('propagates a body error without waiting for drain', async () => {
+    const error = new Error('body failed')
+    let fail!: () => void
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array([42]))
+        fail = () => controller.error(error)
+      },
+    })
+    const response = new PassThrough({ highWaterMark: 1 })
+    const readable = once(response, 'readable')
+    const piping = pipeBodyStreamToResponse(body, response)
+
+    await readable
+    expect(response.writableNeedDrain).toBe(true)
+    fail()
+    await expect(piping).rejects.toBe(error)
+    expect(body.locked).toBe(false)
+    for (const event of ['error', 'drain', 'finish', 'close']) {
+      expect(response.listenerCount(event)).toBe(0)
+    }
+    response.destroy()
+  })
+
   test('propagates cancellation errors while waiting for drain', async () => {
     const error = new Error('cancel failed')
     const body = new ReadableStream<Uint8Array>({

@@ -2,6 +2,6 @@
 'edge-runtime': patch
 ---
 
-Cancel pending response body reads when the response finishes, a client disconnects, or a response write fails and release readers after piping or iterating a body. Preserve the original read, write, or chunk error if stream cleanup also fails.
+Cancel pending reads when the response finishes, the client disconnects, or a write fails. Report body errors even while waiting for the response to drain. Release readers after piping or iterating a body. Preserve the original read, write, or chunk error if stream cleanup also fails.
 
 Accept Node.js `Buffer` and other `Uint8Array` subclasses when iterating or piping a response body.
