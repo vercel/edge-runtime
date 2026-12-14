@@ -241,6 +241,26 @@ it('json (%j)', () => {
   })()
 })
 
+it('uses JSON array semantics for %j', () => {
+  const values = [
+    undefined,
+    Symbol('item'),
+    () => {},
+    { toJSON: () => undefined },
+  ]
+  expect(format('%j', values)).toBe('[null,null,null,null]')
+
+  const item = { toJSON: (key: string) => key }
+  expect(format('%j', [item, item])).toBe('["0","1"]')
+})
+
+it('keeps repeated array elements independent and marks cycles in %j', () => {
+  const shared = { value: 1 }
+  const values: unknown[] = [shared, shared]
+  values.push(values)
+  expect(format('%j', values)).toBe('[{"value":1},{"value":1},"[Circular]"]')
+})
+
 it('digit (%d)', () => {
   expect(format('%d')).toBe('%d')
   expect(format('%d', 'foo')).toBe('NaN')

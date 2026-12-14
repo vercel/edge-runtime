@@ -565,23 +565,19 @@ function reduceToSingleString(
 }
 
 function safeStringify(input: unknown) {
-  if (Array.isArray(input)) {
-    input = input.map((element) =>
-      JSON.parse(JSON.stringify(element, makeCircularReplacer())),
-    )
-  }
-  return JSON.stringify(input, makeCircularReplacer())
-}
-
-function makeCircularReplacer() {
-  const seen = new WeakSet()
-  return (key: unknown, value: unknown) => {
+  let seen = new WeakSet()
+  return JSON.stringify(input, function (this: unknown, _key, value) {
     if (value !== null && kind(value, 'object')) {
+      // Top-level array entries can share objects. Track each independently
+      // while keeping references back to the array circular.
+      if (this === input && Array.isArray(input)) {
+        seen = new WeakSet([input])
+      }
       if (seen.has(value)) return '[Circular]'
       seen.add(value)
     }
     return value
-  }
+  })
 }
 
 // Look up the keys of the object.
