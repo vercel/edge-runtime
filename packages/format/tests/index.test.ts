@@ -364,12 +364,21 @@ it('object (%o)', () => {
   expect(format('%O', new Date(123))).toBe('1970-01-01T00:00:00.123Z')
 })
 
+it('preserves the sign of zero after numeric conversion', () => {
+  expect(format('%d', -0)).toBe('-0')
+  expect(format('%i', '-0.5')).toBe('-0')
+  expect(format('%f', '-0.0')).toBe('-0')
+  expect(format('%i %f', -0, -0)).toBe('0 0')
+})
+
 it('integer (%i)', () => {
   expect(format('%i')).toBe('%i')
   expect(format('%i', 1000)).toBe('1000')
   expect(format('%i', 10.9)).toBe('10')
   expect(format('%i', BigInt(9007199254740991))).toBe('9007199254740991n')
   expect(format('%i', '1,000.9')).toBe('1')
+  expect(format('%i', '0xff')).toBe('255')
+  expect(format('%i', ' -0X10px')).toBe('-16')
   expect(format('%i', '011')).toBe('11')
   expect(format('%i', '10c')).toBe('10')
   expect(format('%i', '$10')).toBe('NaN')

@@ -86,9 +86,14 @@ export function createFormat(opts: FormatterOptions = {}) {
         case '%f': {
           const arg = args[index++]
           if (kind(arg, 'symbol')) return 'NaN'
-          if (token === '%f') return String(parseFloat(arg as any))
-          if (kind(arg, 'bigint')) return format(arg)
-          return String(token === '%d' ? Number(arg) : parseInt(arg as any, 10))
+          if (token !== '%f' && kind(arg, 'bigint')) return format(arg)
+          const number =
+            token === '%d'
+              ? Number(arg)
+              : token === '%i'
+                ? parseInt(arg as string)
+                : parseFloat(arg as string)
+          return Object.is(number, -0) ? '-0' : String(number)
         }
         case '%O':
           return inspect(args[index++], { customInspectSymbol })
