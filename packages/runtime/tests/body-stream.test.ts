@@ -135,6 +135,35 @@ describe('pipeBodyStreamToResponse', () => {
     expect(response.listenerCount('drain')).toBe(0)
   })
 
+  test.each([1, 16])(
+    'stops on an asynchronous write error with highWaterMark %i',
+    async (highWaterMark) => {
+      const error = new Error('write failed')
+      const cancel = jest.fn(() => Promise.reject(new Error('cancel failed')))
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array([42]))
+        },
+        cancel,
+      })
+      const response = new Writable({
+        autoDestroy: false,
+        highWaterMark,
+        write(_chunk, _encoding, callback) {
+          setImmediate(callback, error)
+        },
+      })
+
+      await expect(pipeBodyStreamToResponse(body, response)).rejects.toBe(error)
+      expect(cancel).toHaveBeenCalledTimes(1)
+      expect(cancel).toHaveBeenCalledWith(error)
+      expect(body.locked).toBe(false)
+      for (const event of ['error', 'drain', 'finish', 'close']) {
+        expect(response.listenerCount(event)).toBe(0)
+      }
+    },
+  )
+
   test('cancels the body with the write error if writing fails', async () => {
     const error = new Error('write failed')
     const cancel = jest.fn(() => Promise.reject(new Error('cancel failed')))

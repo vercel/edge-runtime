@@ -151,15 +151,23 @@ export async function pipeBodyStreamToResponse(
 
   const reader = body.getReader()
   let cancellation: Promise<void> | undefined
+  let failure: { error: unknown } | undefined
   let resolveDrain: (() => void) | undefined
   const onDrain = () => resolveDrain?.()
   const onStop = () => {
     // A writable may finish without closing, or emit both events. Keep the
     // first cancellation promise so a later close cannot hide its failure.
-    cancellation ??= reader.cancel()
+    cancellation ??= reader.cancel(failure?.error)
     onDrain()
   }
 
+  const onError = (error: unknown) => {
+    // A writable with autoDestroy disabled can error without closing or draining.
+    failure = { error }
+    onStop()
+  }
+
+  res.once('error', onError)
   res.on('drain', onDrain)
   res.once('finish', onStop)
   res.once('close', onStop)
@@ -177,19 +185,22 @@ export async function pipeBodyStreamToResponse(
       try {
         if (res.write(value) || cancellation) continue
       } catch (error) {
-        // A synchronous write failure can leave the producer running without a reader.
-        reader.cancel(error).catch(() => {})
-        throw error
+        onError(error)
+        break
       }
       await new Promise<void>((resolve) => {
         resolveDrain = resolve
       })
     }
   } finally {
+    res.off('error', onError)
     res.off('finish', onStop)
     res.off('close', onStop)
     res.off('drain', onDrain)
     reader.releaseLock()
-    if (cancellation) await cancellation
+    // Cleanup can reject or wait for a tee sibling. Preserve the write failure.
+    if (failure) cancellation?.catch(() => {})
+    else if (cancellation) await cancellation
   }
+  if (failure) throw failure.error
 }
