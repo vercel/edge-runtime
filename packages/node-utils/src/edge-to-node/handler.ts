@@ -57,23 +57,39 @@ function toServerResponse(
     serverResponse.end()
     return
   }
+  let failWrite: ((error: Error) => void) | undefined
+  let onClose!: () => void
   const destination = new WritableStream<Uint8Array>({
     start(controller) {
-      serverResponse.once('close', () => controller.error())
+      onClose = () => {
+        const error = new Error('Response closed before the body finished')
+        controller.error(error)
+        // pipeTo waits for an in-flight write before cancelling its source.
+        failWrite?.(error)
+      }
+      serverResponse.once('close', onClose)
     },
     write(chunk) {
       // Older Node versions count chunks instead of bytes in Writable.toWeb.
       return new Promise<void>((resolve, reject) => {
-        serverResponse.write(chunk, (error) =>
-          error ? reject(error) : resolve(),
-        )
+        failWrite = reject
+        serverResponse.write(chunk, (error) => {
+          failWrite = undefined
+          if (error) reject(error)
+          else resolve()
+        })
       })
     },
     close() {
       serverResponse.end()
     },
   })
-  webResponse.body.pipeTo(destination).catch((error) => {
-    if (!serverResponse.destroyed) serverResponse.destroy(error)
-  })
+  webResponse.body
+    .pipeTo(destination)
+    .catch((error) => {
+      if (!serverResponse.destroyed) serverResponse.destroy(error)
+    })
+    .finally(() => {
+      serverResponse.off('close', onClose)
+    })
 }

@@ -1,4 +1,6 @@
 import type { TestServer } from '../test-utils/run-test-server'
+import { IncomingMessage, ServerResponse } from 'node:http'
+import { Socket } from 'node:net'
 import { buildToNodeHandler } from '../../src/edge-to-node/handler'
 import { runTestServer } from '../test-utils/run-test-server'
 import { serializeResponse } from '../test-utils/serialize-response'
@@ -24,10 +26,12 @@ const transformToNode = buildToNodeHandler(
   { defaultOrigin: 'http://example.com' },
 )
 
-let server: TestServer
+let server: TestServer | undefined
 
 afterEach(() => {
-  return server.close()
+  const closing = server?.close()
+  server = undefined
+  return closing
 })
 
 it('turns null response into an empty request', async () => {
@@ -203,6 +207,31 @@ it.each(['before piping', 'after the first chunk'])(
     expect(body.locked).toBe(false)
   },
 )
+
+it('releases the response body when close interrupts a pending write', async () => {
+  const cancel = jest.fn()
+  const body = new Edge.ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array([42]))
+    },
+    cancel,
+  })
+  const request = new IncomingMessage(new Socket())
+  request.method = 'GET'
+  const response = new ServerResponse(request)
+  const write = jest.spyOn(response, 'write').mockReturnValue(false)
+
+  transformToNode(() => new Edge.Response(body))(request, response)
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  expect(write).toHaveBeenCalledTimes(1)
+  expect(body.locked).toBe(true)
+
+  response.destroyed = true
+  response.emit('close')
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  expect(cancel).toHaveBeenCalledTimes(1)
+  expect(body.locked).toBe(false)
+})
 
 it('applies backpressure while response writes are corked', async () => {
   const chunks = 8
