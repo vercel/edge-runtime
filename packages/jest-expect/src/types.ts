@@ -1,5 +1,3 @@
-import type { AsymmetricMatcher } from 'expect'
-
 export type StatusCode =
   | 100 // Continue
   | 101 // Switching protocols
@@ -90,7 +88,6 @@ export type JSONBodyParams = [body: JSONType]
 // Only direct body assertions need a different return type.
 type BodyMatcherResult<R> = R extends void ? Promise<void> : R
 
-type AsymmetricResult = Pick<AsymmetricMatcher<unknown>, 'asymmetricMatch'>
 export type TextBody = string | AsymmetricResult
 
 interface SharedMatchers<R = unknown> {
@@ -128,6 +125,7 @@ export interface ResponseMatchers<R = unknown>
 export interface RequestMatchers<R = unknown> extends SharedMatchers<R> {}
 
 // Only status checks can return a synchronous asymmetric match.
+type AsymmetricResult = { asymmetricMatch(other: unknown): boolean }
 type AsymmetricStatus = StatusMatchers<AsymmetricResult>
 
 declare global {
