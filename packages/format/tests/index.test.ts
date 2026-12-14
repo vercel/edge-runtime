@@ -56,6 +56,11 @@ it('keeps visible and hidden symbol properties on arrays', () => {
   }
 })
 
+it('keeps negative zero when inspecting floating-point array elements', () => {
+  expect(format(new Float32Array([-0]))).toBe('Float32Array(1) [ -0 ]')
+  expect(format(new Float64Array([-0]))).toBe('Float64Array(1) [ -0 ]')
+})
+
 it('inspects shadowed typed array metadata without reading getters', () => {
   const bytes = new Uint8Array([2])
   for (const key of ['length', 'byteLength', 'buffer']) {

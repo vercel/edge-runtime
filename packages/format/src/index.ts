@@ -389,7 +389,7 @@ export function createFormat(opts: FormatterOptions = {}) {
     const output = new Array(length)
     for (let i = 0; i < length; ++i) {
       const item = value[i]
-      output[i] = kind(item, 'bigint') ? formatBigInt(item) : String(item)
+      output[i] = kind(item, 'bigint') ? formatBigInt(item) : formatNumber(item)
     }
     if (ctx.showHidden) {
       // .buffer goes last, it's not a primitive like the others.
@@ -441,6 +441,10 @@ export function createFormat(opts: FormatterOptions = {}) {
   }
 
   return format
+}
+
+function formatNumber(value: number) {
+  return Object.is(value, -0) ? '-0' : String(value)
 }
 
 const formatBigInt = (bigint: bigint) => `${bigint}n`
