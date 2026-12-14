@@ -1,6 +1,9 @@
+import type { Request as EdgeRequest } from '@edge-runtime/primitives'
+
 export interface DispatchFetch {
   (
-    input: string,
+    // The bundled Request constructor does not accept Node's native Request.
+    input: string | URL | EdgeRequest,
     init?: RequestInit,
   ): Promise<
     Response & {
