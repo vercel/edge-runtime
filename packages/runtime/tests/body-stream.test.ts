@@ -126,7 +126,7 @@ describe('pipeBodyStreamToResponse', () => {
     const piping = pipeBodyStreamToResponse(body, response)
 
     await readable
-    expect(response.writableNeedDrain).toBe(true)
+    expect(response).toHaveProperty('writableNeedDrain', true)
     fail()
     await expect(piping).rejects.toBe(error)
     expect(body.locked).toBe(false)
@@ -231,7 +231,9 @@ test.each(['iterate', 'pipe'])(
   '%s accepts Uint8Array subclasses',
   async (mode) => {
     class Bytes extends Uint8Array {}
-    const chunks = [Buffer.from([0, 255]), new Bytes([42])]
+    // Node 18's Buffer declarations predate generic Uint8Array. Keep the
+    // original Buffer instance so the test exercises the subclass.
+    const chunks = [Buffer.from([0, 255]) as Uint8Array, new Bytes([42])]
     const body = new ReadableStream<Uint8Array>({
       start(controller) {
         for (const chunk of chunks) controller.enqueue(chunk)
@@ -247,10 +249,10 @@ test.each(['iterate', 'pipe'])(
       expect(received).toEqual(chunks)
     } else {
       const response = new PassThrough()
-      const received: Buffer[] = []
-      response.on('data', (chunk) => received.push(chunk))
+      const received: number[] = []
+      response.on('data', (chunk) => received.push(...chunk))
       await pipeBodyStreamToResponse(body, response)
-      expect(Buffer.concat(received)).toEqual(Buffer.from([0, 255, 42]))
+      expect(received).toEqual([0, 255, 42])
     }
     expect(body.locked).toBe(false)
   },
