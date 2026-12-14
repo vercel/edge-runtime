@@ -76,6 +76,7 @@ export function createFormat(opts: FormatterOptions = {}) {
           } else if (isDate(arg) || isError(arg) || kind(arg, 'bigint')) {
             return format(arg)
           }
+          if (kind(arg, 'number')) return formatNumber(arg)
           if (!kind(arg, 'object') || arg === null) return String(arg)
           return tryStringConversion(arg) ?? format(arg)
         }
@@ -93,7 +94,7 @@ export function createFormat(opts: FormatterOptions = {}) {
               : token === '%i'
                 ? parseInt(arg as string)
                 : parseFloat(arg as string)
-          return Object.is(number, -0) ? '-0' : String(number)
+          return formatNumber(number)
         }
         case '%O':
           return inspect(args[index++], { customInspectSymbol })
@@ -109,11 +110,7 @@ export function createFormat(opts: FormatterOptions = {}) {
     })
 
     for (let arg = args[index]; index < args.length; arg = args[++index]) {
-      if (arg === null || !kind(arg, 'object')) {
-        str += ' ' + arg
-      } else {
-        str += ' ' + inspect(arg)
-      }
+      str += ' ' + (kind(arg, 'string') ? arg : inspect(arg))
     }
 
     return str
@@ -461,6 +458,10 @@ function tryStringConversion(value: Record<PropertyKey, unknown>) {
   }
 }
 
+function formatNumber(value: number) {
+  return Object.is(value, -0) ? '-0' : String(value)
+}
+
 function formatPrimitive(value: unknown) {
   if (value === null) return 'null'
   if (value === undefined) return 'undefined'
@@ -471,7 +472,7 @@ function formatPrimitive(value: unknown) {
       .replace(/\\"/g, '"')}'`
   }
   if (kind(value, 'boolean')) return '' + value
-  if (kind(value, 'number')) return '' + value
+  if (kind(value, 'number')) return formatNumber(value)
   if (kind(value, 'bigint')) return formatBigInt(value)
   if (kind(value, 'symbol')) return value.toString()
 }

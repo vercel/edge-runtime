@@ -364,7 +364,20 @@ it('object (%o)', () => {
   expect(format('%O', new Date(123))).toBe('1970-01-01T00:00:00.123Z')
 })
 
+it('inspects values left after formatting the string', () => {
+  const id = Symbol('id')
+  expect(format('value', id)).toBe('value Symbol(id)')
+  expect(format('%s:', 'value', id, 42n, -0, 'done')).toBe(
+    'value: Symbol(id) 42n -0 done',
+  )
+  expect(format('callback', function ready() {})).toBe(
+    'callback [Function: ready]',
+  )
+})
+
 it('preserves the sign of zero after numeric conversion', () => {
+  expect(format(-0)).toBe('-0')
+  expect(format('%s %o %O', -0, -0, -0)).toBe('-0 -0 -0')
   expect(format('%d', -0)).toBe('-0')
   expect(format('%i', '-0.5')).toBe('-0')
   expect(format('%f', '-0.0')).toBe('-0')
