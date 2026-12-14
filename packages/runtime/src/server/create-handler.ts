@@ -31,6 +31,7 @@ export function createHandler<T extends EdgeContext>(options: Options<T>) {
 
   return {
     handler: async (req: IncomingMessage, res: ServerResponse) => {
+      let headers: NodeHeaders | undefined
       try {
         const start = timeSpan()
 
@@ -59,9 +60,8 @@ export function createHandler<T extends EdgeContext>(options: Options<T>) {
         res.statusCode = response.status
         res.statusMessage = response.statusText
 
-        for (const [key, value] of Object.entries(
-          toNodeHeaders(response.headers),
-        )) {
+        headers = toNodeHeaders(response.headers)
+        for (const [key, value] of Object.entries(headers)) {
           if (value !== undefined) {
             res.setHeader(key, value)
           }
@@ -77,10 +77,20 @@ export function createHandler<T extends EdgeContext>(options: Options<T>) {
         const code = `${res.statusCode} ${STATUS_CODES[res.statusCode]}`
         options.logger?.debug(`${subject} → ${code} in ${time}`)
         res.end()
-      } finally {
-        if (!res.writableEnded) {
-          res.end()
+      } catch (error) {
+        if (!res.destroyed && !res.writableEnded) {
+          if (res.headersSent) {
+            // Ending normally would make a truncated body look complete.
+            res.destroy()
+          } else {
+            for (const name of Object.keys(headers ?? {}))
+              res.removeHeader(name)
+            res.statusCode = 500
+            res.statusMessage = STATUS_CODES[500]!
+            res.end()
+          }
         }
+        throw error
       }
     },
 
@@ -106,7 +116,7 @@ function getURL(req: IncomingMessage) {
 function toRequestInitHeaders(req: IncomingMessage): RequestInit['headers'] {
   return Object.keys(req.headers).map((key) => {
     const value = req.headers[key]
-    return [key, Array.isArray(value) ? value.join(', ') : value ?? '']
+    return [key, Array.isArray(value) ? value.join(', ') : (value ?? '')]
   })
 }
 

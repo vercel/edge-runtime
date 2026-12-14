@@ -105,6 +105,50 @@ test('responds with an error when the code fails', async () => {
   expect(response.status).toEqual(500)
 })
 
+test('returns a clean 500 if the response body fails before streaming', async () => {
+  const runtime = new EdgeRuntime()
+  runtime.evaluate(`
+    addEventListener('fetch', event => {
+      const body = new ReadableStream({
+        start(controller) { controller.error(new Error('body failed')) }
+      })
+      event.respondWith(new Response(body, {
+        status: 201,
+        statusText: 'Created',
+        headers: { 'x-result': 'success' }
+      }))
+    })
+  `)
+
+  server = await runServer({ runtime })
+  const response = await fetch(server.url)
+  expect(response.status).toBe(500)
+  expect(response.statusText).toBe('Internal Server Error')
+  expect(response.headers.has('x-result')).toBe(false)
+  expect(await response.text()).toBe('')
+})
+
+test('aborts a partial response when its body fails', async () => {
+  const runtime = new EdgeRuntime()
+  runtime.evaluate(`
+    addEventListener('fetch', event => {
+      event.respondWith(new Response(new ReadableStream({
+        start(controller) {
+          controller.enqueue(new Uint8Array([42]))
+          globalThis.fail = () => controller.error(new Error('body failed'))
+        }
+      })))
+    })
+  `)
+
+  server = await runServer({ runtime })
+  const response = await globalThis.fetch(server.url)
+  const reader = response.body!.getReader()
+  expect((await reader.read()).value).toEqual(new Uint8Array([42]))
+  runtime.evaluate('fail()')
+  await expect(reader.read()).rejects.toThrow()
+})
+
 test('works with POST HTTP method', async () => {
   const runtime = new EdgeRuntime()
   runtime.evaluate(`

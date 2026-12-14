@@ -32,7 +32,10 @@ export async function runServer<T extends EdgeContext>(
 ): Promise<EdgeRuntimeServer> {
   if (options.port === undefined) options.port = 0
   const { handler, waitUntil } = createHandler(options)
-  const server = http.createServer(handler)
+  const server = http.createServer((req, res) => {
+    // Node ignores the promise returned by an HTTP request listener.
+    handler(req, res).catch((error) => options.logger?.error(String(error)))
+  })
   const url = await listen(server, options)
   const closeServer = promisify(server.close.bind(server))
   return {
