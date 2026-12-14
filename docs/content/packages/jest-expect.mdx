@@ -10,20 +10,28 @@ npm install @edge-runtime/jest-expect
 
 ### Usage
 
-Add the following in your `jest.config.js` file:
+Register the matchers after Jest installs `expect`. For a new configuration, create `jest.config.cjs` with the following contents. If you already have a Jest configuration, append `'@edge-runtime/jest-expect'` to its [`setupFilesAfterEnv`](https://jestjs.io/docs/configuration#setupfilesafterenv-array) array.
 
 ```js
-// See https://jestjs.io/docs/configuration#setupfilesafterenv-array
-setupFilesAfterEnv: ['@edge-runtime/jest-expect'],
+module.exports = {
+  setupFilesAfterEnv: ['@edge-runtime/jest-expect'],
+}
 ```
 
-To include the TypeScript types, add the following in your `tsconfig.json` file:
+For TypeScript, add this import to a declaration file that your test project already includes, such as `jest.d.ts`. This loads the matcher types without replacing your project's `include` list.
 
-```json
-// See https://www.typescriptlang.org/tsconfig#include
-"include": [
-  "node_modules/@edge-runtime/jest-expect"
-]
+```ts
+import '@edge-runtime/jest-expect'
+```
+
+Try the matchers in a test. Status checks are synchronous. Await body checks so Jest waits for them to finish.
+
+```js
+test('checks a response', async () => {
+  const response = new Response('ok')
+  expect(response).toHaveStatus(200)
+  await expect(response).toHaveTextBody('ok')
+})
 ```
 
 ### API
