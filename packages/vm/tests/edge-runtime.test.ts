@@ -92,6 +92,7 @@ describe('Global primitives', () => {
     { api: 'Object' },
     { api: 'parseFloat' },
     { api: 'parseInt' },
+    { api: 'performance' },
     { api: 'Promise' },
     { api: 'PromiseRejectionEvent' },
     { api: 'Proxy' },
@@ -144,8 +145,7 @@ describe('Global primitives', () => {
       return `!!${api}`
     })()
 
-    const value = runtime.evaluate(assertion)
-    expect(value).toBeDefined()
+    expect(runtime.evaluate(assertion)).toBe(true)
   })
 })
 describe('General behaviour', () => {
