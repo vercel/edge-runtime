@@ -319,6 +319,27 @@ it('keeps later arguments when the first value has a custom inspector', () => {
   expect(customFormat({ [symbol]: () => 'custom' }, false)).toBe('custom false')
 })
 
+it('reads a custom inspector once per argument and preserves its receiver', () => {
+  const symbol = Symbol('inspect')
+  const customFormat = createFormat({ customInspectSymbol: symbol })
+  let reads = 0
+  const value = {
+    label: 'item',
+    get [symbol]() {
+      reads++
+      return function (this: { label: string }) {
+        return this.label
+      }
+    },
+  }
+
+  expect(customFormat(value, value)).toBe('item item')
+  expect(customFormat('%s %o %O', value, value, value, value)).toBe(
+    'item item item item',
+  )
+  expect(reads).toBe(6)
+})
+
 it('preserves literal percent signs in strings and custom inspector output', () => {
   const text = '%%s %%'
   const value = { [Symbol.for('edge-runtime.inspect.custom')]: () => text }

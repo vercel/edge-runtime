@@ -29,7 +29,6 @@ interface Context {
   seen: unknown[]
   showHidden?: boolean
   depth?: number | null | undefined
-  customInspectSymbol: symbol
 }
 
 interface FormatterOptions {
@@ -51,13 +50,24 @@ export function createFormat(opts: FormatterOptions = {}) {
 
   const { formatError, customInspectSymbol } = opts
 
+  function inspectCustom(value: unknown) {
+    if (
+      value === null ||
+      !kind(value, 'object') ||
+      !(customInspectSymbol in value)
+    )
+      return
+    const hook = value[customInspectSymbol]
+    if (kind(hook, 'function')) {
+      return format(Reflect.apply(hook, value, [{ format }]))
+    }
+  }
+
   function format(...args: unknown[]): string {
     const [firstArg] = args
 
     if (!kind(firstArg, 'string')) {
-      return args
-        .map((item) => inspect(item, { customInspectSymbol }))
-        .join(' ')
+      return args.map((item) => inspect(item)).join(' ')
     }
 
     if (args.length === 1) return firstArg
@@ -69,8 +79,9 @@ export function createFormat(opts: FormatterOptions = {}) {
       switch (token) {
         case '%s': {
           const arg = args[index++]
-          if (hasCustomSymbol(arg, customInspectSymbol)) {
-            return format(arg[customInspectSymbol]({ format }))
+          const custom = inspectCustom(arg)
+          if (custom !== undefined) {
+            return custom
           } else if (isDate(arg) || isError(arg) || kind(arg, 'bigint')) {
             return format(arg)
           } else {
@@ -88,10 +99,9 @@ export function createFormat(opts: FormatterOptions = {}) {
           }
         }
         case '%O':
-          return inspect(args[index++], { customInspectSymbol })
+          return inspect(args[index++])
         case '%o':
           return inspect(args[index++], {
-            customInspectSymbol,
             showHidden: true,
             depth: 4,
           })
@@ -126,9 +136,8 @@ export function createFormat(opts: FormatterOptions = {}) {
     value: unknown,
     recurseTimes: number | null | undefined,
   ): string {
-    if (hasCustomSymbol(value, customInspectSymbol)) {
-      return format(value[customInspectSymbol]({ format }))
-    }
+    const custom = inspectCustom(value)
+    if (custom !== undefined) return custom
 
     const formattedPrimitive = formatPrimitive(value)
     if (formattedPrimitive !== undefined) {
@@ -256,12 +265,6 @@ export function createFormat(opts: FormatterOptions = {}) {
       } else if (isError(value)) {
         base = formatError(value)
         keys = keys.filter((x) => x !== 'name')
-      } else if (hasCustomSymbol(value, ctx.customInspectSymbol)) {
-        base = format(value[ctx.customInspectSymbol]({ format }))
-        if (keys.length === 0) {
-          return base
-        }
-        base = ' ' + base
       } else {
         braces[0] = `${getPrefix(constructor)}{`
       }
@@ -303,10 +306,7 @@ export function createFormat(opts: FormatterOptions = {}) {
     return reduceToSingleString(output, base, braces)
   }
 
-  function inspect(
-    value: unknown,
-    opts?: InspectOptions & { customInspectSymbol: symbol },
-  ) {
+  function inspect(value: unknown, opts?: InspectOptions) {
     opts = Object.assign({ seen: [], depth: 2 }, opts)
     return formatValue(opts as Context, value, opts.depth)
   }
@@ -456,21 +456,6 @@ function formatPrimitive(value: unknown) {
   if (kind(value, 'number')) return '' + value
   if (kind(value, 'bigint')) return formatBigInt(value)
   if (kind(value, 'symbol')) return value.toString()
-}
-
-function hasCustomSymbol<CustomSymbol extends symbol>(
-  value: unknown,
-  customInspectSymbol: CustomSymbol,
-): value is Record<
-  CustomSymbol,
-  (options: { format: (...args: unknown[]) => string }) => unknown
-> {
-  return (
-    value !== null &&
-    kind(value, 'object') &&
-    customInspectSymbol in value &&
-    kind(value[customInspectSymbol], 'function')
-  )
 }
 
 function isRegExp(value: unknown): value is RegExp {
