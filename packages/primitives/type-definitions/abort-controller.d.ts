@@ -3,7 +3,11 @@ declare class AbortController {
   abort(reason?: unknown): void
 }
 
-declare const DOMExceptionConstructor: typeof DOMException
+// Early Node 18 declarations lack a global DOMException constructor.
+declare const DOMException: typeof globalThis extends { DOMException: infer T }
+  ? T
+  : new (message?: string, name?: string) => Error
+type DOMException = InstanceType<typeof DOMException>
 
 // Early Node 18 declarations only include aborted. Retain the host's event
 // types while exposing the reason and method implemented by the runtime.
@@ -21,4 +25,4 @@ declare const AbortSignal: (abstract new () => AbortSignal) & {
   abort(reason?: unknown): AbortSignal
 }
 
-export { AbortController, DOMExceptionConstructor as DOMException, AbortSignal }
+export { AbortController, DOMException, AbortSignal }

@@ -2,4 +2,4 @@
 '@edge-runtime/primitives': patch
 ---
 
-Export the `AbortController` and `AbortSignal` instance types for named and aliased imports and accept non-string reasons in both abort methods. Include `reason` and `throwIfAborted()` when using older Node 18 types. TypeScript now rejects direct construction with `new AbortSignal()`, which throws at runtime.
+Export the `AbortController`, `AbortSignal`, and `DOMException` instance types for named and aliased imports and accept non-string reasons in both abort methods. Include `reason` and `throwIfAborted()` when using older Node 18 types. TypeScript now rejects direct construction with `new AbortSignal()`, which throws at runtime.

@@ -1,10 +1,14 @@
-import { AbortController as Controller, AbortSignal } from '..'
-import type { AbortSignal as Signal } from '..'
+import { AbortController as Controller, AbortSignal, DOMException } from '..'
+import type { AbortSignal as Signal, DOMException as Reason } from '..'
 
 const controller: Controller = new Controller()
 controller.signal.throwIfAborted()
 controller.abort({ code: 42 })
 const reason: unknown = controller.signal.reason
+
+const exception: Reason = new DOMException('stop', 'AbortError')
+const name: string = exception.name
+AbortSignal.abort(exception)
 
 const signal: Signal = AbortSignal.abort({ code: 42 })
 const timeout: Signal = AbortSignal.timeout(10)
