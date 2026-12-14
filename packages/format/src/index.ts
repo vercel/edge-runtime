@@ -50,7 +50,11 @@ export function createFormat(opts: FormatterOptions = {}) {
 
   const { formatError, customInspectSymbol } = opts
 
-  function inspectCustom(value: unknown) {
+  function inspectCustom(
+    value: unknown,
+    ctx?: Context,
+    recurseTimes: number | null | undefined = defaultDepth,
+  ) {
     if (
       value === null ||
       !kind(value, 'object') ||
@@ -61,7 +65,15 @@ export function createFormat(opts: FormatterOptions = {}) {
     if (kind(hook, 'function')) {
       const result = Reflect.apply(hook, value, [{ format }])
       // Returning the receiver requests ordinary inspection, even for %s.
-      return result === value ? null : format(result)
+      if (result === value) return null
+      if (kind(result, 'string')) return result
+
+      // A replacement occupies the same depth and can refer back to its owner.
+      ctx ??= { seen: [] }
+      ctx.seen.push(value)
+      const output = formatValue(ctx, result, recurseTimes)
+      ctx.seen.pop()
+      return withReference(ctx, value, output)
     }
   }
 
@@ -139,9 +151,6 @@ export function createFormat(opts: FormatterOptions = {}) {
     value: unknown,
     recurseTimes: number | null | undefined,
   ): string {
-    const custom = inspectCustom(value)
-    if (custom != null) return custom
-
     const formattedPrimitive = formatPrimitive(value)
     if (formattedPrimitive !== undefined) {
       return formattedPrimitive
@@ -164,7 +173,10 @@ export function createFormat(opts: FormatterOptions = {}) {
       return `[Circular *${index}]`
     }
 
-    return formatRaw(ctx, value, recurseTimes)
+    return (
+      inspectCustom(value, ctx, recurseTimes) ??
+      formatRaw(ctx, value, recurseTimes)
+    )
   }
 
   function formatRaw(
@@ -296,17 +308,15 @@ export function createFormat(opts: FormatterOptions = {}) {
       )
     }
 
-    if (ctx.circular !== undefined) {
-      const index = ctx.circular.get(value)
-      if (index !== undefined) {
-        const reference = `<ref *${index}>`
-        // Add reference always to the very beginning of the output.
-        base = base === '' ? reference : `${reference} ${base}`
-      }
-    }
     ctx.seen.pop()
+    return reduceToSingleString(output, withReference(ctx, value, base), braces)
+  }
 
-    return reduceToSingleString(output, base, braces)
+  function withReference(ctx: Context, value: unknown, text: string) {
+    const index = ctx.circular?.get(value)
+    if (index === undefined) return text
+    const reference = `<ref *${index}>`
+    return text === '' ? reference : `${reference} ${text}`
   }
 
   const defaultDepth = 2

@@ -361,6 +361,26 @@ it('keeps ordinary formatting when an inspector returns its receiver', () => {
   expect(calls).toBe(4)
 })
 
+it('inspects a custom result with the current visibility settings', () => {
+  const result = Object.defineProperty({ id: 1 }, 'extra', { value: 2 })
+  const value = { [Symbol.for('edge-runtime.inspect.custom')]: () => result }
+  for (const token of ['%O', '%o']) {
+    expect(format(token, value)).toBe(format(token, result))
+  }
+})
+
+it('tracks circular references through custom inspection results', () => {
+  const symbol = Symbol.for('edge-runtime.inspect.custom')
+  const child = { [symbol]: (): object => parent }
+  const parent = { child }
+  expect(format(parent)).toBe('<ref *1> { child: [Circular *1] }')
+
+  const value = { [symbol]: (): object => ({ owner: value }) }
+  for (const token of ['%s', '%O', '%o']) {
+    expect(format(token, value)).toBe('<ref *1> { owner: [Circular *1] }')
+  }
+})
+
 it('preserves literal percent signs in strings and custom inspector output', () => {
   const text = '%%s %%'
   const value = { [Symbol.for('edge-runtime.inspect.custom')]: () => text }
