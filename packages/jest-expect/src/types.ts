@@ -1,3 +1,5 @@
+import type { AsymmetricMatchers } from 'expect'
+
 export type StatusCode =
   | 100 // Continue
   | 101 // Switching protocols
@@ -88,6 +90,10 @@ export type JSONBodyParams = [body: JSONType]
 // Only direct body assertions need a different return type.
 type BodyMatcherResult<R> = R extends void ? Promise<void> : R
 
+export type TextBody =
+  | string
+  | ReturnType<AsymmetricMatchers['stringContaining']>
+
 interface SharedMatchers<R = unknown> {
   /**
    * @see
@@ -98,7 +104,7 @@ interface SharedMatchers<R = unknown> {
    * @see
    * [@edge-runtime/jest-environment#toHaveTextBody](https://edge-runtime.vercel.app/packages/jest-environment#tohavetextbody)
    */
-  toHaveTextBody(body: string): BodyMatcherResult<R>
+  toHaveTextBody(body: TextBody): BodyMatcherResult<R>
 }
 
 export interface ResponseMatchers<R = unknown> extends SharedMatchers<R> {
@@ -124,7 +130,12 @@ declare global {
     interface Expect extends RequestMatchers, ResponseMatchers {}
     interface Matchers<R> extends RequestMatchers<R>, ResponseMatchers<R> {}
     interface InverseAsymmetricMatchers
-      extends RequestMatchers,
-        ResponseMatchers {}
+      extends RequestMatchers, ResponseMatchers {}
   }
+}
+
+// Jest re-exports the expect package’s Matchers through @jest/globals.
+declare module 'expect' {
+  interface Matchers<R extends void | Promise<void>, T = unknown>
+    extends RequestMatchers<R>, ResponseMatchers<R> {}
 }

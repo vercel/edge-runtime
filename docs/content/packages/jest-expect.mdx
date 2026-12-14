@@ -53,7 +53,9 @@ await expect(response).not.toHaveJSONBody({ foo: 'baz' })
 
 #### .toHaveTextBody
 
-This async matcher compares the request or response body with the expected text.
+This async matcher compares the request or response body with the expected text. It also accepts matchers such as `expect.stringContaining('ready')`.
+
+If you set `injectGlobals: false`, import `expect` and `test` from `@jest/globals` in your tests. The same setup registers all three matchers for imported `expect`.
 
 ```js
 const request = new Request('http://example.com', {

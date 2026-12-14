@@ -1,4 +1,6 @@
-import { JSONBodyParams } from './types'
+import { expect } from '@jest/globals'
+import type { MatcherContext } from 'expect'
+import type { JSONBodyParams, TextBody } from './types'
 
 export function assertRequestOrResponse(
   actual: unknown,
@@ -8,7 +10,7 @@ export function assertRequestOrResponse(
 }
 
 function matchBody(
-  context: jest.MatcherContext,
+  context: MatcherContext,
   type: 'JSON' | 'text',
   received: unknown,
   expected: unknown,
@@ -46,7 +48,7 @@ expect.extend({
     const json = await actual.clone().json()
     return matchBody(this, 'JSON', json, body)
   },
-  async toHaveTextBody(actual, body: string) {
+  async toHaveTextBody(actual, body: TextBody) {
     assertRequestOrResponse(actual)
     const text = await actual.clone().text()
     return matchBody(this, 'text', text, body)
