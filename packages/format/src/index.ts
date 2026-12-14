@@ -73,8 +73,7 @@ export function createFormat(opts: FormatterOptions = {}) {
           const arg = args[index++]
           if (hasCustomSymbol(arg, customInspectSymbol)) {
             return format(arg[customInspectSymbol]({ format }))
-          }
-          if (isDate(arg) || isError(arg) || kind(arg, 'bigint')) {
+          } else if (isDate(arg) || isError(arg) || kind(arg, 'bigint')) {
             return format(arg)
           }
           if (!kind(arg, 'object') || arg === null) return String(arg)
@@ -437,21 +436,6 @@ export function createFormat(opts: FormatterOptions = {}) {
 
 const formatBigInt = (bigint: bigint) => `${bigint}n`
 
-function formatPrimitive(value: unknown) {
-  if (value === null) return 'null'
-  if (value === undefined) return 'undefined'
-  if (kind(value, 'string')) {
-    return `'${JSON.stringify(value)
-      .replace(/^"|"$/g, '')
-      .replace(/'/g, "\\'")
-      .replace(/\\"/g, '"')}'`
-  }
-  if (kind(value, 'boolean')) return '' + value
-  if (kind(value, 'number')) return '' + value
-  if (kind(value, 'bigint')) return formatBigInt(value)
-  if (kind(value, 'symbol')) return value.toString()
-}
-
 // Read conversion hooks once, in string-hint order. Catching TypeError from
 // String(value) would also swallow errors thrown by the hooks themselves.
 function tryStringConversion(value: Record<PropertyKey, unknown>) {
@@ -470,6 +454,21 @@ function tryStringConversion(value: Record<PropertyKey, unknown>) {
     }
     if (exotic) throw new TypeError('Cannot convert object to primitive value')
   }
+}
+
+function formatPrimitive(value: unknown) {
+  if (value === null) return 'null'
+  if (value === undefined) return 'undefined'
+  if (kind(value, 'string')) {
+    return `'${JSON.stringify(value)
+      .replace(/^"|"$/g, '')
+      .replace(/'/g, "\\'")
+      .replace(/\\"/g, '"')}'`
+  }
+  if (kind(value, 'boolean')) return '' + value
+  if (kind(value, 'number')) return '' + value
+  if (kind(value, 'bigint')) return formatBigInt(value)
+  if (kind(value, 'symbol')) return value.toString()
 }
 
 function hasCustomSymbol<CustomSymbol extends symbol>(
