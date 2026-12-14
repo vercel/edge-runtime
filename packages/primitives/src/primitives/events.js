@@ -1,5 +1,6 @@
 export class FetchEvent extends Event {
-  #waiters = new Set()
+  #inputs
+  #waiters
 
   constructor(request) {
     super('fetch')
@@ -12,12 +13,20 @@ export class FetchEvent extends Event {
     this.response = response
   }
 
-  waitUntil = (promise) => {
-    if (this.awaiting.has(promise)) return
+  waitUntil = (input) => {
+    // Promise.resolve can wrap a foreign promise. Deduplicate the input
+    // before conversion so cleanup and all observers share one subscription.
+    this.#inputs ??= new Set()
+    if (this.#inputs.has(input)) return
+    const promise = Promise.resolve(input)
+    this.#inputs.add(input)
     this.awaiting.add(promise)
-    const cleanup = () => this.awaiting.delete(promise)
+    const cleanup = () => {
+      this.#inputs.delete(input)
+      this.awaiting.delete(promise)
+    }
     promise.then(cleanup, cleanup)
-    for (const track of this.#waiters) track(promise)
+    this.#waiters?.forEach((track) => track(promise))
   }
 
   // Capture new registrations immediately. A child can settle and leave
@@ -45,6 +54,7 @@ export class FetchEvent extends Event {
           },
         )
       }
+      this.#waiters ??= new Set()
       this.#waiters.add(track)
       for (const promise of this.awaiting) track(promise)
     })

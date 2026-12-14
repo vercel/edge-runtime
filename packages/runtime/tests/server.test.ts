@@ -183,13 +183,18 @@ test('includes waitUntil effects before the handler returns its response', async
   await expect(pending).resolves.toEqual([['done']])
 })
 
-test('includes effects registered while another effect is pending', async () => {
+test('adopts follow-up waitUntil values and subscribes to a pending thenable once', async () => {
   const runtime = new EdgeRuntime()
   runtime.evaluate(`
     addEventListener('fetch', event => {
       event.waitUntil(new Promise(resolve => {
         globalThis.finish = () => {
+          let calls = 0
+          const task = { then(done) { done(++calls) } }
           event.waitUntil(Promise.resolve('child'))
+          event.waitUntil(task)
+          event.waitUntil(task)
+          event.waitUntil('value')
           resolve('parent')
         }
       }))
@@ -202,10 +207,10 @@ test('includes effects registered while another effect is pending', async () => 
   expect(await response.text()).toBe('ok')
   const pending = server.waitUntil()
   runtime.evaluate('finish()')
-  await expect(pending).resolves.toEqual([['parent', 'child']])
+  await expect(pending).resolves.toEqual([['parent', 'child', 1, 'value']])
 })
 
-test.each(['initial', 'nested'])(
+test.each(['initial', 'nested', 'thenable'])(
   'reports a rejected %s waitUntil effect once and clears it',
   async (stage) => {
     const runtime = new EdgeRuntime()
@@ -216,7 +221,10 @@ test.each(['initial', 'nested'])(
           const error = new Error('effect failed')
           if ('${stage}' === 'initial') reject(error)
           else {
-            event.waitUntil(Promise.reject(error))
+            const task = '${stage}' === 'thenable'
+              ? { get then() { throw error } }
+              : Promise.reject(error)
+            event.waitUntil(task)
             resolve()
           }
         }
