@@ -639,6 +639,13 @@ describe('Event handlers', () => {
 })
 
 describe('`Timers`', () => {
+  it('exposes the host cancellation and microtask functions', () => {
+    const { context } = new EdgeVM()
+    expect(context.clearTimeout).toBe(clearTimeout)
+    expect(context.clearInterval).toBe(clearInterval)
+    expect(context.queueMicrotask).toBe(queueMicrotask)
+  })
+
   it.each(['setTimeout', 'setInterval'])(
     '%s function should return integer',
     async (f) => {
