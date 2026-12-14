@@ -1,4 +1,6 @@
 import type { TestServer } from '../test-utils/run-test-server'
+import { IncomingMessage, ServerResponse } from 'node:http'
+import { Socket } from 'node:net'
 import { buildToNodeHandler } from '../../src/edge-to-node/handler'
 import { runTestServer } from '../test-utils/run-test-server'
 import { serializeResponse } from '../test-utils/serialize-response'
@@ -24,10 +26,12 @@ const transformToNode = buildToNodeHandler(
   { defaultOrigin: 'http://example.com' },
 )
 
-let server: TestServer
+let server: TestServer | undefined
 
 afterEach(() => {
-  return server.close()
+  const closing = server?.close()
+  server = undefined
+  return closing
 })
 
 it('turns null response into an empty request', async () => {
@@ -162,6 +166,127 @@ it('returns a streams of data', async () => {
     status: 200,
     text: data.join(''),
   })
+})
+
+it.each(['before piping', 'after the first chunk'])(
+  'cancels the response body when the client disconnects %s',
+  async (when) => {
+    let notify!: () => void
+    const cancelled = new Promise<void>((resolve) => {
+      notify = resolve
+    })
+    const body = new Edge.ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array([42]))
+      },
+      cancel: notify,
+    })
+    const handler = transformToNode(() => new Edge.Response(body))
+    server = await runTestServer({
+      handler(req, res) {
+        if (when === 'before piping') {
+          res.once('close', () => handler(req, res))
+          res.destroy()
+          return
+        }
+        return handler(req, res)
+      },
+    })
+
+    if (when === 'before piping') {
+      await expect(server.fetch('/')).rejects.toThrow()
+    } else {
+      const response = await server.fetch('/')
+      const reader = response.body!.getReader()
+      expect((await reader.read()).value).toEqual(new Uint8Array([42]))
+      await reader.cancel()
+    }
+    await cancelled
+    // Cancellation runs before pipeTo finishes releasing the reader.
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    expect(body.locked).toBe(false)
+  },
+)
+
+it('releases the response body when close interrupts a pending write', async () => {
+  const cancel = jest.fn()
+  const body = new Edge.ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array([42]))
+    },
+    cancel,
+  })
+  const request = new IncomingMessage(new Socket())
+  request.method = 'GET'
+  const response = new ServerResponse(request)
+  const write = jest.spyOn(response, 'write').mockReturnValue(false)
+
+  transformToNode(() => new Edge.Response(body))(request, response)
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  expect(write).toHaveBeenCalledTimes(1)
+  expect(body.locked).toBe(true)
+
+  response.destroyed = true
+  response.emit('close')
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  expect(cancel).toHaveBeenCalledTimes(1)
+  expect(body.locked).toBe(false)
+})
+
+it('applies backpressure while response writes are corked', async () => {
+  const chunks = 8
+  let produced = 0
+  let producedWhileCorked = 0
+  let neededDrain = false
+  let chunkSize = 0
+  server = await runTestServer({
+    async handler(req, res) {
+      chunkSize = res.writableHighWaterMark
+      const body = new Edge.ReadableStream({
+        pull(controller) {
+          controller.enqueue(new Uint8Array(chunkSize).fill(produced++))
+          if (produced === chunks) controller.close()
+        },
+      })
+
+      // Hold the first write until the stream has run its pending pulls.
+      res.cork()
+      transformToNode(() => new Edge.Response(body))(req, res)
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      producedWhileCorked = produced
+      neededDrain = 'writableNeedDrain' in res && res.writableNeedDrain === true
+      res.uncork()
+    },
+  })
+
+  const response = await server.fetch('/')
+  const bytes = new Uint8Array(await response.arrayBuffer())
+  expect(neededDrain).toBe(true)
+  expect(producedWhileCorked).toBeLessThan(chunks)
+  expect(bytes.byteLength).toBe(chunks * chunkSize)
+  expect(bytes.every((byte, i) => byte === Math.floor(i / chunkSize))).toBe(
+    true,
+  )
+})
+
+it('terminates the response when the body fails after a chunk', async () => {
+  let fail!: () => void
+  const body = new Edge.ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array([42]))
+      fail = () => controller.error(new Error('stream failed'))
+    },
+  })
+  server = await runTestServer({
+    handler: transformToNode(() => new Edge.Response(body)),
+  })
+
+  const response = await server.fetch('/')
+  const reader = response.body!.getReader()
+  expect((await reader.read()).value).toEqual(new Uint8Array([42]))
+  fail()
+  await expect(reader.read()).rejects.toThrow()
+  expect(body.locked).toBe(false)
 })
 
 it('returns a stream body', async () => {
