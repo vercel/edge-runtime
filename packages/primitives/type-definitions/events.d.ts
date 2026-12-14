@@ -21,11 +21,13 @@ export const EventTarget: {
   new (): EventTarget
 }
 
-export declare class FetchEvent extends Event {
-  request: Request
+export declare class FetchEvent<
+  TRequest extends Request = Request,
+> extends Event {
+  request: TRequest
   response: Response | Promise<Response> | null
   awaiting: Set<Promise<unknown>>
-  constructor(request: Request)
+  constructor(request: TRequest)
   respondWith(response: Response | Promise<Response>): void
   waitUntil(promise: Promise<unknown>): void
 }

@@ -7,6 +7,15 @@ import {
 } from '..'
 
 const fetchEvent = new FetchEvent(new Request('https://example.org/'))
+class TaggedRequest extends Request {
+  readonly tag = 'ready'
+}
+const tagged = new FetchEvent(new TaggedRequest('https://example.org/'))
+const tag: 'ready' = tagged.request.tag
+const plain: FetchEvent = tagged
+// @ts-expect-error A plain request has no tag.
+fetchEvent.request.tag
+
 const response = Promise.resolve(new Response())
 fetchEvent.respondWith(response)
 fetchEvent.waitUntil(response)
