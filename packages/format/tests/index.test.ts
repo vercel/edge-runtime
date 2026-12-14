@@ -251,6 +251,26 @@ it('digit (%d)', () => {
   expect(format('%d', BigInt(9007199254740991))).toBe('9007199254740991n')
 })
 
+it('uses depth two by default and depth four for %o', () => {
+  const value = { a: { b: { c: { d: { e: { x: 1 } } } } } }
+  expect(format(value)).toBe('{ a: { b: { c: [Object] } } }')
+  expect(format('%O', value)).toBe(format(value))
+  expect(format('%o', value)).toBe(
+    '{ a: { b: { c: { d: { e: [Object] } } } } }',
+  )
+})
+
+it('counts collection entries and properties at the same depth', () => {
+  const map = new Map([[{ x: 1 }, new Set([2])]])
+  expect(format({ a: { b: map } })).toBe(
+    '{ a: { b: Map(1) { [Object] => [Set] } } }',
+  )
+  expect(format([[[[1]]]])).toBe('[ [ [ [Array] ] ] ]')
+  expect(format({ a: { b: new Set([{ x: 1 }, 2]) } })).toBe(
+    '{ a: { b: Set(2) { [Object], 2 } } }',
+  )
+})
+
 it('object generic (%O)', () => {
   expect(format('%O')).toBe('%O')
   expect(format('%O', BigInt(9007199254740991))).toBe('9007199254740991n')

@@ -269,12 +269,14 @@ export function createFormat(opts: FormatterOptions = {}) {
       }
     }
 
-    if (recurseTimes && recurseTimes < 0) {
+    if (recurseTimes != null && recurseTimes < 0) {
       return isRegExp(value)
         ? RegExp.prototype.toString.call(value)
-        : '[Object]'
+        : `[${constructor || 'Object'}]`
     }
 
+    // Entries and own properties are siblings, so both consume one level.
+    if (recurseTimes != null) recurseTimes--
     ctx.seen.push(value)
     const visibleKeys = new Set<string | symbol>(keys)
 
