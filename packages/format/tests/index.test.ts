@@ -19,6 +19,14 @@ it('inspects arrays with an own keys property', () => {
   expect(format(bytes)).toBe('Uint8Array(1) [ 2, keys: [Getter] ]')
 })
 
+it('groups array holes separately from undefined and named properties', () => {
+  expect(format(Array(3))).toBe('[ <3 empty items> ]')
+  const array = Object.assign(Array(4), { 1: undefined, keys: 'label' })
+  expect(format(array)).toBe(
+    "[ <1 empty item>, undefined, <2 empty items>, keys: 'label' ]",
+  )
+})
+
 it('keeps visible and hidden symbol properties on arrays', () => {
   for (const value of [Array(2), new Uint8Array(2)]) {
     Object.defineProperty(value, Symbol('visible'), {

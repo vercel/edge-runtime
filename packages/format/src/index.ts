@@ -355,20 +355,23 @@ export function createFormat(opts: FormatterOptions = {}) {
   ) {
     const output: string[] = []
 
+    let holes = 0
     for (let index = 0; index < value.length; ++index) {
-      if (Object.prototype.hasOwnProperty.call(value, String(index))) {
+      const key = String(index)
+      const present = Object.prototype.hasOwnProperty.call(value, key)
+      if (!present) {
+        ++holes
+        if (index + 1 < value.length) continue
+      }
+
+      if (holes > 0) {
+        output.push(`<${holes} empty item${holes === 1 ? '' : 's'}>`)
+        holes = 0
+      }
+      if (present) {
         output.push(
-          formatProperty(
-            ctx,
-            value as object,
-            recurseTimes,
-            visibleKeys,
-            String(index),
-            true,
-          ),
+          formatProperty(ctx, value, recurseTimes, visibleKeys, key, true),
         )
-      } else {
-        output.push('')
       }
     }
 
