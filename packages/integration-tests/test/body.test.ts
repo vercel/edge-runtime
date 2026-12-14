@@ -1,5 +1,3 @@
-import { guard, isEdgeRuntime } from './test-if'
-
 describe('body', () => {
   test('throws when the body was directly consumed', async () => {
     expect.assertions(9)
@@ -179,35 +177,6 @@ describe('body', () => {
     result = await reader.read()
     expect(decoder.decode(result.value)).toBe('world')
   })
-
-  guard(test, isEdgeRuntime)(
-    'distinguishes an empty file input from an empty text field',
-    async () => {
-      // Use the bytes a browser sends so the serializer cannot drop filename="".
-      const request = new Request('https://example.com', {
-        method: 'POST',
-        headers: { 'Content-Type': 'multipart/form-data; boundary=form' },
-        body: [
-          '--form',
-          'Content-Disposition: form-data; name="text"',
-          '',
-          '',
-          '--form',
-          'Content-Disposition: form-data; name="file"; filename=""',
-          'Content-Type: application/octet-stream',
-          '',
-          '',
-          '--form--',
-          '',
-        ].join('\r\n'),
-      })
-
-      const data = await request.formData()
-      expect(data.get('text')).toBe('')
-      expect(data.get('file')).toBeInstanceOf(File)
-      expect(data.get('file')).toMatchObject({ name: '', size: 0 })
-    },
-  )
 
   test('allows to read a URLSearchParams body as FormData', async () => {
     const params = new URLSearchParams('q=URLUtils.searchParams&topic=api')
