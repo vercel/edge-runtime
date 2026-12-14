@@ -4,11 +4,11 @@
 
 import * as Edge from '@edge-runtime/primitives'
 
+type FetchListener = (event: Edge.FetchEvent) => void
+
 declare global {
-  function addEventListener(
-    type: 'fetch',
-    listener: (event: Edge.FetchEvent) => void,
-  ): void
+  function addEventListener(type: 'fetch', listener: FetchListener): void
+  function removeEventListener(type: 'fetch', listener: FetchListener): void
   var EdgeRuntime: string
   // Keep the native constructor when lib.webworker already declares FetchEvent.
   var FetchEvent: typeof globalThis extends {

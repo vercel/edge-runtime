@@ -30,3 +30,14 @@ Alternatively, you can load them using [triple-slash directive](https://www.type
 ```js
 /// <reference types="@edge-runtime/types" />
 ```
+
+### Removing a fetch listener
+
+To remove a fetch listener, pass the same function you registered. This example handles one request and then lets another listener take its place.
+
+```ts
+globalThis.addEventListener('fetch', function handleFetch(event) {
+  globalThis.removeEventListener('fetch', handleFetch)
+  event.respondWith(new Response(event.request.url))
+})
+```
