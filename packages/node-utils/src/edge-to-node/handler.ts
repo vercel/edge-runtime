@@ -25,7 +25,7 @@ export function buildToNodeHandler(
       const request = toRequest(incomingMessage, options)
       const maybePromise = webHandler(request, toFetchEvent(request))
       if (isPromise(maybePromise)) {
-        maybePromise.then((response) =>
+        return maybePromise.then((response) =>
           toServerResponse(response, serverResponse),
         )
       } else {
