@@ -110,6 +110,55 @@ describe('fetch', () => {
     expect(text).toBe('Example Domain')
   })
 
+  guard(it, isEdgeRuntime)(
+    'defaults duplex on frozen request options',
+    async () => {
+      const init = Object.freeze({
+        method: 'POST',
+        body: new Response('payload').body,
+        duplex: undefined,
+      })
+      const request = new Request('https://example.org/', init)
+      expect(await request.text()).toBe('payload')
+      expect(init.duplex).toBeUndefined()
+    },
+  )
+
+  guard(it, isEdgeRuntime).each(['fetch', 'Request'])(
+    'preserves inherited upload options and reads duplex once via %s',
+    async (api) => {
+      server = createServer((req, res) => {
+        res.setHeader('x-method', req.method ?? '')
+        req.pipe(res)
+      })
+      const url = await listen(server)
+      class Upload {
+        #payload = 'payload'
+        get method() {
+          return 'POST'
+        }
+        get body() {
+          return new Response(this.#payload).body
+        }
+      }
+      const duplex = jest.fn(() => undefined)
+      const init = Object.freeze(
+        Object.defineProperty(new Upload(), 'duplex', {
+          enumerable: true,
+          get: duplex,
+        }),
+      )
+      const response =
+        api === 'fetch'
+          ? await fetch(url, init)
+          : await fetch(new Request(url, init))
+
+      expect(response.headers.get('x-method')).toBe('POST')
+      expect(await response.text()).toBe('payload')
+      expect(duplex).toHaveBeenCalledTimes(1)
+    },
+  )
+
   test('perform a POST as application/json', async () => {
     server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
       if (req.method !== 'POST') {

@@ -9,21 +9,45 @@ import {
 } from 'undici/lib/web/fetch/response'
 
 /**
- * Add `duplex: 'half'` by default to all requests
+ * Default to half duplex when the caller supplies a body.
  */
 function addDuplexToInit(options) {
-  return typeof options === 'undefined' ||
-    (typeof options === 'object' && options.duplex === undefined)
-    ? { duplex: 'half', ...options }
-    : options
+  if (
+    options == null ||
+    (typeof options !== 'object' && typeof options !== 'function')
+  ) {
+    return options
+  }
+
+  // Undici reads body before duplex. Adding duplex to an empty init would
+  // reset the referrer and referrer policy when copying a Request.
+  let hasBody = false
+
+  // Let Undici read dictionary members once, with the original getter receiver.
+  // A separate target allows a default even when options.duplex is frozen.
+  return new Proxy(
+    {},
+    {
+      get(_, key) {
+        const value = options[key]
+        if (key === 'body') hasBody = value != null
+        return key === 'duplex' && hasBody && value === undefined
+          ? 'half'
+          : value
+      },
+    },
+  )
 }
 
-/**
- * Add `duplex: 'half'` by default to all requests
- */
 class Request extends undici.Request {
   constructor(input, options) {
     super(input, addDuplexToInit(options))
+  }
+
+  clone() {
+    // Undici constructs its own Request when cloning. Keep its body and
+    // signal handling while returning an instance of the exported Request.
+    return Object.setPrototypeOf(super.clone(), Request.prototype)
   }
 }
 
@@ -36,10 +60,6 @@ Response.error = function () {
   return fromInnerResponse(makeNetworkError(), '')
 }
 
-/**
- * Add `duplex: 'half'` by default to all requests
- * Recreate the Response object with the undici Response object to allow mutable headers
- */
 async function fetch(resource, options) {
   const res = await undici.fetch(resource, addDuplexToInit(options))
   const response = new Response(res.body, res)

@@ -1,3 +1,5 @@
+import { guard, isEdgeRuntime } from './test-if'
+
 describe('Request', () => {
   it.each([
     ['host', 'vercel.com'],
@@ -52,6 +54,19 @@ describe('Request', () => {
     expect(request.referrer).toEqual('https://vercel.com/home')
   })
 
+  guard(it, isEdgeRuntime).each([undefined, {}, { body: undefined }])(
+    'preserves referrer settings when copying with %p',
+    (init) => {
+      const request = new Request('https://example.org/', {
+        referrer: 'https://example.org/page',
+        referrerPolicy: 'origin',
+      })
+      const copy = new Request(request, init)
+      expect(copy.referrer).toBe(request.referrer)
+      expect(copy.referrerPolicy).toBe(request.referrerPolicy)
+    },
+  )
+
   test('create a Request instance using second argument', () => {
     expect(
       new Request(
@@ -89,7 +104,30 @@ describe('Request', () => {
 
   test('adds duplex: half to all requests', () => {
     const request = new Request('https://example.vercel.sh')
-    expect(request.duplex).toBe('half')
+    expect(request).toHaveProperty('duplex', 'half')
+  })
+
+  test('clones remain Requests with independent headers and bodies', async () => {
+    const request = new Request('https://example.com/', {
+      method: 'POST',
+      headers: { 'x-test': 'original' },
+      body: 'hello',
+    })
+    const copy = request.clone()
+    const nested = copy.clone()
+    expect(copy).toBeInstanceOf(Request)
+    expect(Object.getPrototypeOf(nested)).toBe(Request.prototype)
+
+    copy.headers.set('x-test', 'copy')
+    expect(request.headers.get('x-test')).toBe('original')
+    expect(nested.headers.get('x-test')).toBe('original')
+    const texts = await Promise.all([
+      request.text(),
+      copy.text(),
+      nested.text(),
+    ])
+    expect(texts).toEqual(['hello', 'hello', 'hello'])
+    expect(() => copy.clone()).toThrow()
   })
 
   test('can be extended', async () => {
@@ -109,7 +147,7 @@ describe('Request', () => {
       headers: { 'x-test': 'hello' },
     })
 
-    expect(request.duplex).toBe('half')
+    expect(request).toHaveProperty('duplex', 'half')
     expect(request.myField).toBe('default value')
     request.setField('new value')
     expect(request.myField).toBe('new value')
