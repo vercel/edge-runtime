@@ -44,7 +44,8 @@
     "clean": "rm -rf node_modules",
     "test": "pnpm test:edge && pnpm test:node",
     "test:edge": "EDGE_RUNTIME_EXISTS=true jest --env=@edge-runtime/jest-environment --testPathIgnorePatterns='.node.test.ts$'",
-    "test:node": "jest --env=node"
+    "test:node": "pnpm test:exports && node --test test/primitives-exports.mjs && jest --env=node",
+    "test:exports": "tsc --noEmit --skipLibCheck --strict --module esnext --moduleResolution bundler --allowSyntheticDefaultImports false test/primitives-exports.mts"
   },
   "license": "MIT",
   "publishConfig": {

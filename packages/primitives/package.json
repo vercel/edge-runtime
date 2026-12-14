@@ -4,6 +4,28 @@
   "homepage": "https://edge-runtime.vercel.app/packages/primitives",
   "version": "6.0.0",
   "main": "dist/index.js",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "types": "./types/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./load": {
+      "types": "./types/load.d.ts",
+      "default": "./dist/load.js"
+    },
+    "./dist": "./dist/index.js",
+    "./dist/*.js": "./dist/*.js",
+    "./dist/*.mjs": "./dist/*.mjs",
+    "./dist/*.txt": "./dist/*.txt",
+    "./dist/*": "./dist/*.js",
+    "./load/package": "./load/package.json",
+    "./package": "./package.json",
+    "./*": "./*"
+  },
   "repository": {
     "directory": "packages/primitives",
     "type": "git",
@@ -35,6 +57,7 @@
   },
   "files": [
     "dist",
+    "index.d.mts",
     "load",
     "types"
   ],

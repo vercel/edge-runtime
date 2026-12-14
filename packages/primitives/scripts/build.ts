@@ -104,6 +104,16 @@ async function bundlePackage() {
 
   await generateTextFiles()
 
+  // Native ESM cannot infer named exports from the dynamic CommonJS context.
+  // Share that context so both entry points use the same constructors.
+  const names = Object.keys(require(join(outdir, 'index.js'))).sort()
+  await fs.promises.writeFile(
+    join(outdir, 'index.mjs'),
+    `import primitives from './index.js'\n` +
+      `export default primitives\n` +
+      `export const { ${names.join(', ')} } = primitives\n`,
+  )
+
   for (const file of ['load']) {
     if (file !== 'index') {
       await fs.promises.mkdir(resolve(__dirname, `../${file}`)).catch(() => {})
