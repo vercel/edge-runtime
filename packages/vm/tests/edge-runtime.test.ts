@@ -435,6 +435,22 @@ describe('Using `instanceof`', () => {
 })
 
 describe('Event handlers', () => {
+  it('can replace a fetch listener through the initialized context', async () => {
+    const runtime = new EdgeVM()
+    const { context } = runtime
+    context.self.addEventListener('fetch', function handle(event) {
+      context.globalThis.removeEventListener('fetch', handle)
+      event.respondWith(new context.Response(this.request.url))
+    })
+    const url = 'https://example.org/'
+    expect(await (await runtime.dispatchFetch(url)).text()).toBe(url)
+
+    context.addEventListener('fetch', (event) => {
+      event.respondWith(new context.Response('second'))
+    })
+    expect(await (await runtime.dispatchFetch(url)).text()).toBe('second')
+  })
+
   it('allows to add a `fetch` event handler and respond with a response', async () => {
     const runtime = new EdgeVM()
 

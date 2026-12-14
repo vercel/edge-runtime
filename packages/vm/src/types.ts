@@ -10,9 +10,9 @@ export interface DispatchFetch {
 }
 
 export interface RejectionHandler {
-  (reason?: {} | null, promise?: Promise<any>): void
+  (event: { reason: unknown; promise: Promise<unknown> }): void
 }
 
 export interface ErrorHandler {
-  (error?: {} | null): void
+  (error: unknown): void
 }
