@@ -310,6 +310,103 @@ it('float (%f)', () => {
   expect(format('%f', '$10')).toBe('NaN')
 })
 
+it('keeps later arguments when the first value has a custom inspector', () => {
+  const value = { [Symbol.for('edge-runtime.inspect.custom')]: () => 'item' }
+  expect(format(value, 'ready', 42, value)).toBe("item 'ready' 42 item")
+
+  const symbol = Symbol('inspect')
+  const customFormat = createFormat({ customInspectSymbol: symbol })
+  expect(customFormat({ [symbol]: () => 'custom' }, false)).toBe('custom false')
+})
+
+it('reads a custom inspector once per argument and preserves its receiver', () => {
+  const symbol = Symbol('inspect')
+  const customFormat = createFormat({ customInspectSymbol: symbol })
+  let reads = 0
+  const value = {
+    label: 'item',
+    get [symbol]() {
+      reads++
+      return function (this: { label: string }) {
+        return this.label
+      }
+    },
+  }
+
+  expect(customFormat(value, value)).toBe('item item')
+  expect(customFormat('%s %o %O', value, value, value, value)).toBe(
+    'item item item item',
+  )
+  expect(reads).toBe(6)
+})
+
+it.each([new Date(0), new Error('example')])(
+  'reads a missing %s inspector only once',
+  (value) => {
+    const expected = format(value)
+    let reads = 0
+    Object.defineProperty(value, Symbol.for('edge-runtime.inspect.custom'), {
+      get() {
+        return ++reads === 1 ? undefined : () => 'unexpected second read'
+      },
+    })
+    expect(format('%s', value)).toBe(expected)
+    expect(reads).toBe(1)
+  },
+)
+
+it('keeps ordinary formatting when an inspector returns its receiver', () => {
+  const symbol = Symbol.for('edge-runtime.inspect.custom')
+  const value = { id: 1 }
+  const date = new Date(0)
+  let calls = 0
+  for (const item of [value, date]) {
+    Object.defineProperty(item, symbol, {
+      value() {
+        calls++
+        return this
+      },
+    })
+  }
+
+  expect(format(value, 42)).toBe('{ id: 1 } 42')
+  expect(format('%O', { value })).toBe('{ value: { id: 1 } }')
+  expect(format('%s', value)).toBe('{ id: 1 }')
+  expect(format('%s', date)).toBe(date.toISOString())
+  expect(calls).toBe(4)
+})
+
+it('inspects a custom result with the current visibility settings', () => {
+  const result = Object.defineProperty({ id: 1 }, 'extra', { value: 2 })
+  const value = { [Symbol.for('edge-runtime.inspect.custom')]: () => result }
+  for (const token of ['%O', '%o']) {
+    expect(format(token, value)).toBe(format(token, result))
+  }
+})
+
+it('tracks circular references through custom inspection results', () => {
+  const symbol = Symbol.for('edge-runtime.inspect.custom')
+  const child = { [symbol]: (): object => parent }
+  const parent = { child }
+  expect(format(parent)).toBe('<ref *1> { child: [Circular *1] }')
+
+  const value = { [symbol]: (): object => ({ owner: value }) }
+  for (const token of ['%s', '%O', '%o']) {
+    expect(format(token, value)).toBe('<ref *1> { owner: [Circular *1] }')
+  }
+})
+
+it('preserves literal percent signs in strings and custom inspector output', () => {
+  const text = '%%s %%'
+  const value = { [Symbol.for('edge-runtime.inspect.custom')]: () => text }
+  expect(format(text)).toBe(text)
+  expect(format(value, 42)).toBe('%%s %% 42')
+  expect(format('%s %o %O', value, value, value)).toBe(
+    [text, text, text].join(' '),
+  )
+  expect(format('%%s %s', value)).toBe('%s %%s %%')
+})
+
 it('custom inspect symbol', () => {
   ;(() => {
     const customInspectSymbol = Symbol.for('edge-runtime.inspect.custom')
