@@ -164,6 +164,9 @@ importers:
       '@jest/globals':
         specifier: 29.7.0
         version: 29.7.0
+      expect:
+        specifier: 29.7.0
+        version: 29.7.0
     devDependencies:
       '@edge-runtime/jest-environment':
         specifier: workspace:*

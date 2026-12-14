@@ -84,20 +84,26 @@ export type JSONType =
 /** `toHaveJSONBody` parameters */
 export type JSONBodyParams = [body: JSONType]
 
+// Jest supplies void for direct assertions and Promise<void> for promise chains.
+// Only direct body assertions need a different return type.
+type BodyMatcherResult<R> = R extends void ? Promise<void> : R
+
+export type TextBody = string | AsymmetricResult
+
 interface SharedMatchers<R = unknown> {
   /**
    * @see
    * [@edge-runtime/jest-environment#toHaveJSONBody](https://edge-runtime.vercel.app/packages/jest-environment#tohavejsonbody)
    */
-  toHaveJSONBody(...args: JSONBodyParams): R
+  toHaveJSONBody(...args: JSONBodyParams): BodyMatcherResult<R>
   /**
    * @see
    * [@edge-runtime/jest-environment#toHaveTextBody](https://edge-runtime.vercel.app/packages/jest-environment#tohavetextbody)
    */
-  toHaveTextBody(body: string): R
+  toHaveTextBody(body: TextBody): BodyMatcherResult<R>
 }
 
-export interface ResponseMatchers<R = unknown> extends SharedMatchers<R> {
+interface StatusMatchers<R> {
   /**
    * @description
    * Assert whether a response has a specific status code or status type.
@@ -113,14 +119,26 @@ export interface ResponseMatchers<R = unknown> extends SharedMatchers<R> {
   toHaveStatus(...args: StatusParams): R
 }
 
+export interface ResponseMatchers<R = unknown>
+  extends SharedMatchers<R>, StatusMatchers<R> {}
+
 export interface RequestMatchers<R = unknown> extends SharedMatchers<R> {}
+
+// Only status checks can return a synchronous asymmetric match.
+type AsymmetricResult = { asymmetricMatch(other: unknown): boolean }
+type AsymmetricStatus = StatusMatchers<AsymmetricResult>
 
 declare global {
   namespace jest {
-    interface Expect extends RequestMatchers, ResponseMatchers {}
+    interface Expect extends AsymmetricStatus {}
     interface Matchers<R> extends RequestMatchers<R>, ResponseMatchers<R> {}
-    interface InverseAsymmetricMatchers
-      extends RequestMatchers,
-        ResponseMatchers {}
+    interface InverseAsymmetricMatchers extends AsymmetricStatus {}
   }
+}
+
+// Jest re-exports the expect package’s Matchers through @jest/globals.
+declare module 'expect' {
+  interface AsymmetricMatchers extends AsymmetricStatus {}
+  interface Matchers<R extends void | Promise<void>, T = unknown>
+    extends RequestMatchers<R>, ResponseMatchers<R> {}
 }

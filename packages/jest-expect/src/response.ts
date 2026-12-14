@@ -1,5 +1,7 @@
 import type { StatusParams } from './types'
 
+import { expect } from '@jest/globals'
+
 function assertResponse(actual: unknown): asserts actual is Response {
   if (actual instanceof Response) return
   throw new Error('Expected a Response instance')
