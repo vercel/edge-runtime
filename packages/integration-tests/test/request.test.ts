@@ -1,3 +1,5 @@
+import { guard, isEdgeRuntime } from './test-if'
+
 describe('Request', () => {
   it.each([
     ['host', 'vercel.com'],
@@ -86,6 +88,35 @@ describe('Request', () => {
     const data = await request.json()
     expect(data).toEqual(obj)
   })
+
+  guard(test, isEdgeRuntime)(
+    'distinguishes an empty file input from an empty text field',
+    async () => {
+      // Use the bytes a browser sends so the serializer cannot drop filename="".
+      const request = new Request('https://example.com', {
+        method: 'POST',
+        headers: { 'Content-Type': 'multipart/form-data; boundary=form' },
+        body: [
+          '--form',
+          'Content-Disposition: form-data; name="text"',
+          '',
+          '',
+          '--form',
+          'Content-Disposition: form-data; name="file"; filename=""',
+          'Content-Type: application/octet-stream',
+          '',
+          '',
+          '--form--',
+          '',
+        ].join('\r\n'),
+      })
+
+      const data = await request.formData()
+      expect(data.get('text')).toBe('')
+      expect(data.get('file')).toBeInstanceOf(File)
+      expect(data.get('file')).toMatchObject({ name: '', size: 0 })
+    },
+  )
 
   test('adds duplex: half to all requests', () => {
     const request = new Request('https://example.vercel.sh')

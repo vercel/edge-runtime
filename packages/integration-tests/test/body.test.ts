@@ -81,27 +81,31 @@ describe('body', () => {
     formData.append('metadata', blob)
 
     const res = new Response(formData)
-    const text = await res?.text()
+    const boundary = res.headers
+      .get('content-type')
+      ?.match(/^multipart\/form-data; boundary=([^;\s]+)$/)?.[1]
+    expect(boundary).toBeTruthy()
 
-    expect(text.replace(/formdata-undici-0\d+/g, 'formdata-unidici-0.1234'))
-      .toMatchInlineSnapshot(`
-    "------formdata-unidici-0.1234
-    Content-Disposition: form-data; name="name"
-
-    John
-    ------formdata-unidici-0.1234
-    Content-Disposition: form-data; name="lastname"
-
-    Doe
-    ------formdata-unidici-0.1234
-    Content-Disposition: form-data; name="metadata"; filename="blob"
-    Content-Type: application/json
-
-    {
-      "hello": "world"
-    }
-    ------formdata-unidici-0.1234--"
-  `)
+    // Node appends a final CRLF after the closing boundary. Edge omits it.
+    const text = (await res.text()).replace(/\r\n$/, '')
+    expect(text).toBe(
+      [
+        `--${boundary}`,
+        'Content-Disposition: form-data; name="name"',
+        '',
+        'John',
+        `--${boundary}`,
+        'Content-Disposition: form-data; name="lastname"',
+        '',
+        'Doe',
+        `--${boundary}`,
+        'Content-Disposition: form-data; name="metadata"; filename="blob"',
+        'Content-Type: application/json',
+        '',
+        JSON.stringify(object, null, 2),
+        `--${boundary}--`,
+      ].join('\r\n'),
+    )
   })
 
   test('allows to read a null body as ArrayBuffer', async () => {
