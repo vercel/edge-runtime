@@ -219,13 +219,43 @@ it('reads a custom toString getter once for %s', () => {
   expect(reads).toBe(1)
 })
 
+it('reads a non-callable toString getter once for %s', () => {
+  let reads = 0
+  const value = {
+    get toString() {
+      reads++
+      return null
+    },
+  }
+  expect(format('%s', value)).toBe(format(value))
+  expect(reads).toBe(1)
+})
+
+it('uses a proxy-provided conversion with the string hint for %s', () => {
+  const value = new Proxy(
+    {},
+    {
+      get(target, key) {
+        if (key === Symbol.toPrimitive) return (hint: string) => hint
+        return Reflect.get(target, key)
+      },
+    },
+  )
+  expect(format('%s', value)).toBe('string')
+})
+
 it('propagates errors from custom string conversions for %s', () => {
   const error = new TypeError('custom conversion failed')
   const fail = () => {
     throw error
   }
   expect(() => format('%s', { toString: fail })).toThrow(error)
+  expect(() => format('%s', { toString: null, valueOf: fail })).toThrow(error)
   expect(() => format('%s', { [Symbol.toPrimitive]: fail })).toThrow(error)
+  expect(() => format('%s', { [Symbol.toPrimitive]: 42 })).toThrow(TypeError)
+  expect(() => format('%s', { [Symbol.toPrimitive]: () => ({}) })).toThrow(
+    TypeError,
+  )
 })
 
 it('string (%s)', () => {

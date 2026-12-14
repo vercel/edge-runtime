@@ -77,21 +77,8 @@ export function createFormat(opts: FormatterOptions = {}) {
           if (isDate(arg) || isError(arg) || kind(arg, 'bigint')) {
             return format(arg)
           }
-          try {
-            // Let String try valueOf and avoid reading a toString getter twice.
-            return String(arg)
-          } catch (error) {
-            if (
-              error instanceof TypeError &&
-              kind(arg, 'object') &&
-              arg !== null &&
-              !(Symbol.toPrimitive in arg) &&
-              typeof arg.toString !== 'function'
-            ) {
-              return format(arg)
-            }
-            throw error
-          }
+          if (!kind(arg, 'object') || arg === null) return String(arg)
+          return tryStringConversion(arg) ?? format(arg)
         }
         case '%j':
           return safeStringify(args[index++])
@@ -463,6 +450,26 @@ function formatPrimitive(value: unknown) {
   if (kind(value, 'number')) return '' + value
   if (kind(value, 'bigint')) return formatBigInt(value)
   if (kind(value, 'symbol')) return value.toString()
+}
+
+// Read conversion hooks once, in string-hint order. Catching TypeError from
+// String(value) would also swallow errors thrown by the hooks themselves.
+function tryStringConversion(value: Record<PropertyKey, unknown>) {
+  for (const key of [Symbol.toPrimitive, 'toString', 'valueOf']) {
+    const method = value[key]
+    const exotic = key === Symbol.toPrimitive
+    if (method == null) continue
+    if (kind(method, 'function')) {
+      const result = Reflect.apply(method, value, exotic ? ['string'] : [])
+      if (
+        result === null ||
+        (typeof result !== 'object' && typeof result !== 'function')
+      ) {
+        return `${result}`
+      }
+    }
+    if (exotic) throw new TypeError('Cannot convert object to primitive value')
+  }
 }
 
 function hasCustomSymbol<CustomSymbol extends symbol>(
