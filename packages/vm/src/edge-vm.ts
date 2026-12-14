@@ -27,8 +27,8 @@ export interface EdgeVMOptions<T extends EdgeContext> {
  * Store handlers that the user defined from code so that we can invoke them
  * from the Node.js realm.
  */
-let unhandledRejectionHandlers: RejectionHandler[]
-let uncaughtExceptionHandlers: ErrorHandler[]
+let unhandledRejectionHandlers: RejectionHandler[] | undefined
+let uncaughtExceptionHandlers: ErrorHandler[] | undefined
 
 export class EdgeVM<T extends EdgeContext = EdgeContext> extends VM<T> {
   public readonly dispatchFetch: DispatchFetch
@@ -144,30 +144,30 @@ function patchInstanceOf(item: string, ctx: any) {
   )
 }
 
-/**
- * Register system-level handlers to make sure that we report to the user
- * whenever there is an unhandled rejection or exception before the process crashes.
- * Do it on demand so we don't swallow rejections/errors for no reason.
- */
-function registerUnhandledRejectionHandlers(handlers: RejectionHandler[]) {
-  if (!unhandledRejectionHandlers) {
-    process.on(
-      'unhandledRejection',
-      function invokeRejectionHandlers(reason, promise) {
-        unhandledRejectionHandlers.forEach((handler) =>
-          handler({ reason, promise }),
-        )
-      },
-    )
+// Keep stable callbacks so the last removal restores Node's default behavior.
+// A callback may still be in an in-progress emission after it is detached.
+function invokeRejectionHandlers(reason: unknown, promise: Promise<unknown>) {
+  unhandledRejectionHandlers?.forEach((handler) => handler({ reason, promise }))
+}
+
+function invokeErrorHandlers(error: Error) {
+  uncaughtExceptionHandlers?.forEach((handler) => handler(error))
+}
+
+function registerUnhandledRejectionHandlers(handlers?: RejectionHandler[]) {
+  if (handlers && !unhandledRejectionHandlers) {
+    process.on('unhandledRejection', invokeRejectionHandlers)
+  } else if (!handlers && unhandledRejectionHandlers) {
+    process.off('unhandledRejection', invokeRejectionHandlers)
   }
   unhandledRejectionHandlers = handlers
 }
 
-function registerUncaughtExceptionHandlers(handlers: ErrorHandler[]) {
-  if (!uncaughtExceptionHandlers) {
-    process.on('uncaughtException', function invokeErrorHandlers(error) {
-      uncaughtExceptionHandlers.forEach((handler) => handler(error))
-    })
+function registerUncaughtExceptionHandlers(handlers?: ErrorHandler[]) {
+  if (handlers && !uncaughtExceptionHandlers) {
+    process.on('uncaughtException', invokeErrorHandlers)
+  } else if (!handlers && uncaughtExceptionHandlers) {
+    process.off('uncaughtException', invokeErrorHandlers)
   }
   uncaughtExceptionHandlers = handlers
 }
@@ -214,14 +214,12 @@ function getDefineEventListenersCode() {
 
     function removeEventListener(type, handler) {
       const eventType = type.toLowerCase();
-      if (self.__listeners[eventType]) {
-        self.__listeners[eventType] = self.__listeners[eventType].filter(item => {
-          return item !== handler;
-        });
+      const handlers = self.__listeners[eventType];
+      if (!handlers || !handlers.includes(handler)) return;
 
-        if (self.__listeners[eventType].length === 0) {
-          delete self.__listeners[eventType];
-        }
+      self.__listeners[eventType] = handlers.filter(item => item !== handler);
+      if (self.__listeners[eventType].length === 0) {
+        delete self.__listeners[eventType];
       }
       self.__conditionallyUpdatesHandlerList(eventType);
     }
