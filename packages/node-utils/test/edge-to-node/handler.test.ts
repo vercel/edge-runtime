@@ -225,7 +225,7 @@ it('applies backpressure while response writes are corked', async () => {
       transformToNode(() => new Edge.Response(body))(req, res)
       await new Promise<void>((resolve) => setImmediate(resolve))
       producedWhileCorked = produced
-      neededDrain = res.writableNeedDrain
+      neededDrain = 'writableNeedDrain' in res && res.writableNeedDrain === true
       res.uncork()
     },
   })
