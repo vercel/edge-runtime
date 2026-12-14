@@ -56,6 +56,11 @@ describe('userAgentFromString()', () => {
           emptyParsedUA,
         )
         expect(parser.userAgentFromString('')).toEqual(emptyParsedUA)
+        const headers = new Headers({ 'user-agent': 'Googlebot/2.1' })
+        expect(parser.userAgent({ headers })).toMatchObject({
+          ua: 'Googlebot/2.1',
+          isBot: true,
+        })
       })
     } finally {
       if (original) Object.defineProperty(globalThis, 'window', original)
