@@ -131,3 +131,21 @@ describe('JSON body matching', () => {
     ).rejects.toThrow('{"ok": true}')
   })
 })
+
+test('rejects synchronous body checks instead of passing a negated match', () => {
+  const response = Response.json({ ok: true })
+  const matchers = [
+    // @ts-expect-error Body comparisons must be awaited.
+    expect.not.toHaveJSONBody({ ok: true }),
+    // @ts-expect-error Body comparisons must be awaited.
+    expect.toHaveTextBody('{"ok":true}'),
+  ]
+  for (const matcher of matchers) {
+    expect(() =>
+      expect({ response }).toEqual(
+        expect.objectContaining({ response: matcher }),
+      ),
+    ).toThrow('Use an awaited body assertion')
+  }
+  expect(response.bodyUsed).toBe(false)
+})

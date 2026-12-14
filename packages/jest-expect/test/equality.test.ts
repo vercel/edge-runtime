@@ -30,3 +30,12 @@ test('supports imported expect for direct and promised responses', async () => {
   expect(status).toBeUndefined()
   await Promise.all([text, json])
 })
+
+test('supports nested status checks with imported expect', () => {
+  const value = { response: new Response('ready') }
+  expect(value).toEqual({ response: expect.toHaveStatus(200) })
+  expect(value).toEqual({ response: expect.not.toHaveStatus('Client Error') })
+  expect(() =>
+    expect(value).toEqual({ response: expect.not.toHaveStatus(200) }),
+  ).toThrow()
+})

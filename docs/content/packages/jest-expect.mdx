@@ -66,3 +66,16 @@ const request = new Request('http://example.com', {
 await expect(request).toHaveTextBody('Hello World')
 await expect(request).not.toHaveTextBody('foo bar')
 ```
+
+### Nested assertions
+
+Jest checks nested matchers synchronously. You can use `expect.toHaveStatus` inside `expect.objectContaining`. Read the body in a separate awaited assertion.
+
+```js
+const result = { response: Response.json({ ok: true }) }
+
+expect(result).toEqual(
+  expect.objectContaining({ response: expect.toHaveStatus(200) }),
+)
+await expect(result.response).toHaveJSONBody({ ok: true })
+```

@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals'
-import type { MatcherContext } from 'expect'
+import type { MatcherContext, MatcherFunction } from 'expect'
 import type { JSONBodyParams, TextBody } from './types'
 
 export function assertRequestOrResponse(
@@ -24,8 +24,26 @@ function matchBody(
   }
 }
 
+function directBodyMatcher<Args extends unknown[]>(
+  match: MatcherFunction<Args>,
+): MatcherFunction<Args> {
+  return function (actual, ...args) {
+    // Jest 29 sets promise even for direct assertions (''). Its asymmetric
+    // adapter omits it and reads pass synchronously, so reject before returning a Promise.
+    if (this.promise === undefined) {
+      throw new Error(
+        'Use an awaited body assertion outside the equality matcher.',
+      )
+    }
+    return match.call(this, actual, ...args)
+  }
+}
+
 expect.extend({
-  async toHaveJSONBody(actual, ...args: JSONBodyParams) {
+  toHaveJSONBody: directBodyMatcher(async function (
+    actual,
+    ...args: JSONBodyParams
+  ) {
     assertRequestOrResponse(actual)
     const [body] = args
     const contentType = actual.headers.get('Content-Type')
@@ -47,10 +65,10 @@ expect.extend({
     }
     const json = await actual.clone().json()
     return matchBody(this, 'JSON', json, body)
-  },
-  async toHaveTextBody(actual, body: TextBody) {
+  }),
+  toHaveTextBody: directBodyMatcher(async function (actual, body: TextBody) {
     assertRequestOrResponse(actual)
     const text = await actual.clone().text()
     return matchBody(this, 'text', text, body)
-  },
+  }),
 })

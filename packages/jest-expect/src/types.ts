@@ -1,4 +1,4 @@
-import type { AsymmetricMatchers } from 'expect'
+import type { AsymmetricMatcher } from 'expect'
 
 export type StatusCode =
   | 100 // Continue
@@ -90,9 +90,8 @@ export type JSONBodyParams = [body: JSONType]
 // Only direct body assertions need a different return type.
 type BodyMatcherResult<R> = R extends void ? Promise<void> : R
 
-export type TextBody =
-  | string
-  | ReturnType<AsymmetricMatchers['stringContaining']>
+type AsymmetricResult = Pick<AsymmetricMatcher<unknown>, 'asymmetricMatch'>
+export type TextBody = string | AsymmetricResult
 
 interface SharedMatchers<R = unknown> {
   /**
@@ -107,7 +106,7 @@ interface SharedMatchers<R = unknown> {
   toHaveTextBody(body: TextBody): BodyMatcherResult<R>
 }
 
-export interface ResponseMatchers<R = unknown> extends SharedMatchers<R> {
+interface StatusMatchers<R> {
   /**
    * @description
    * Assert whether a response has a specific status code or status type.
@@ -123,19 +122,25 @@ export interface ResponseMatchers<R = unknown> extends SharedMatchers<R> {
   toHaveStatus(...args: StatusParams): R
 }
 
+export interface ResponseMatchers<R = unknown>
+  extends SharedMatchers<R>, StatusMatchers<R> {}
+
 export interface RequestMatchers<R = unknown> extends SharedMatchers<R> {}
+
+// Only status checks can return a synchronous asymmetric match.
+type AsymmetricStatus = StatusMatchers<AsymmetricResult>
 
 declare global {
   namespace jest {
-    interface Expect extends RequestMatchers, ResponseMatchers {}
+    interface Expect extends AsymmetricStatus {}
     interface Matchers<R> extends RequestMatchers<R>, ResponseMatchers<R> {}
-    interface InverseAsymmetricMatchers
-      extends RequestMatchers, ResponseMatchers {}
+    interface InverseAsymmetricMatchers extends AsymmetricStatus {}
   }
 }
 
 // Jest re-exports the expect package’s Matchers through @jest/globals.
 declare module 'expect' {
+  interface AsymmetricMatchers extends AsymmetricStatus {}
   interface Matchers<R extends void | Promise<void>, T = unknown>
     extends RequestMatchers<R>, ResponseMatchers<R> {}
 }
