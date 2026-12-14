@@ -4,7 +4,6 @@
   "homepage": "https://edge-runtime.vercel.app/packages/ponyfill",
   "version": "4.0.0",
   "main": "src/index.js",
-  "module": "dist/index.mjs",
   "repository": {
     "directory": "packages/ponyfill",
     "type": "git",
