@@ -169,7 +169,6 @@ export function createFormat(opts: FormatterOptions = {}) {
       ctx: Context,
       value: any,
       recurseTimes: number | null | undefined,
-      visibleKeys: Set<string | symbol>,
       keys: Array<string | symbol>,
     ) => string[] = () => []
     let braces: [string, string] = ['', '']
@@ -278,19 +277,11 @@ export function createFormat(opts: FormatterOptions = {}) {
     }
 
     ctx.seen.push(value)
-    const visibleKeys = new Set<string | symbol>(keys)
 
-    const output = formatter(ctx, value, recurseTimes, visibleKeys, keys)
+    const output = formatter(ctx, value, recurseTimes, keys)
     for (let i = 0; i < keys.length; i++) {
       output.push(
-        formatProperty(
-          ctx,
-          value as object,
-          recurseTimes,
-          visibleKeys,
-          keys[i],
-          false,
-        ),
+        formatProperty(ctx, value as object, recurseTimes, keys[i], false),
       )
     }
 
@@ -319,7 +310,6 @@ export function createFormat(opts: FormatterOptions = {}) {
     ctx: Context,
     value: object,
     recurseTimes: number | null | undefined,
-    visibleKeys: Set<string | symbol>,
     key: string | symbol,
     isArray: boolean,
   ) {
@@ -345,7 +335,7 @@ export function createFormat(opts: FormatterOptions = {}) {
 
     if (kind(key, 'symbol')) {
       name = `[${SymbolPrototypeToString.call(key)}]`
-    } else if (!visibleKeys.has(key)) {
+    } else if (desc.enumerable === false) {
       name = '[' + key + ']'
     } else {
       name = key
@@ -359,7 +349,6 @@ export function createFormat(opts: FormatterOptions = {}) {
     ctx: Context,
     value: unknown[],
     recurseTimes: number | null | undefined,
-    visibleKeys: Set<string | symbol>,
   ) {
     const output: string[] = []
 
@@ -375,9 +364,7 @@ export function createFormat(opts: FormatterOptions = {}) {
     for (const key of indices) {
       const index = Number(key)
       appendHoles(index - next)
-      output.push(
-        formatProperty(ctx, value, recurseTimes, visibleKeys, key, true),
-      )
+      output.push(formatProperty(ctx, value, recurseTimes, key, true))
       next = index + 1
     }
     appendHoles(value.length - next)
@@ -390,7 +377,7 @@ export function createFormat(opts: FormatterOptions = {}) {
     ctx: Context,
     value: TypedArray,
     recurseTimes: number | null | undefined,
-    visibleKeys: Set<string | symbol>,
+    keys: Array<string | symbol>,
   ) {
     const output = new Array(length)
     for (let i = 0; i < length; ++i) {
@@ -408,7 +395,7 @@ export function createFormat(opts: FormatterOptions = {}) {
         'buffer',
       ] as const) {
         // Shadowing own properties are rendered from descriptors below.
-        if (visibleKeys.has(key)) continue
+        if (keys.includes(key)) continue
         const str = formatValue(ctx, value[key], recurseTimes)
         ArrayPrototypePush.call(output, `[${String(key)}]: ${str}`)
       }

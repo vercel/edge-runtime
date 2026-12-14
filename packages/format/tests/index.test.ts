@@ -8,7 +8,7 @@ it('inspects arrays with an own keys property', () => {
 
   const hidden = Object.defineProperty([1], 'keys', { value: 2 })
   expect(format(hidden)).toBe('[ 1 ]')
-  expect(format('%o', hidden)).toBe('[ 1, length: 1, keys: 2 ]')
+  expect(format('%o', hidden)).toBe('[ 1, [length]: 1, [keys]: 2 ]')
 
   const bytes = Object.defineProperty(new Uint8Array([2]), 'keys', {
     enumerable: true,
@@ -17,6 +17,16 @@ it('inspects arrays with an own keys property', () => {
     },
   })
   expect(format(bytes)).toBe('Uint8Array(1) [ 2, keys: [Getter] ]')
+})
+
+it('distinguishes hidden accessors from enumerable properties', () => {
+  const value = Object.defineProperty({ visible: 1 }, 'hidden', {
+    get() {
+      throw new Error('unexpected getter call')
+    },
+  })
+  expect(format('%O', value)).toBe('{ visible: 1 }')
+  expect(format('%o', value)).toBe('{ visible: 1, [hidden]: [Getter] }')
 })
 
 it('inspects a shadowed constructor as a property without calling it', () => {
@@ -59,7 +69,7 @@ it('keeps array slots and properties without an array prototype', () => {
   expect(format(values)).toBe(
     '[Array(3): null prototype] [ <1 empty item>, 42, <1 empty item>, x: 2 ]',
   )
-  expect(format('%o', values)).toContain('length: 3')
+  expect(format('%o', values)).toContain('[length]: 3')
   expect(format(Object.setPrototypeOf([], null))).toBe(
     '[Array(0): null prototype] []',
   )
@@ -391,7 +401,7 @@ it('object generic (%O)', () => {
 it('object (%o)', () => {
   expect(format('%o')).toBe('%o')
   expect(format('%o', 'foo')).toBe("'foo'")
-  expect(format('%o', [1, 2, 3])).toBe('[ 1, 2, 3, length: 3 ]')
+  expect(format('%o', [1, 2, 3])).toBe('[ 1, 2, 3, [length]: 3 ]')
   expect(format('%o', BigInt(9007199254740991))).toBe('9007199254740991n')
   expect(format('%o', Symbol('mysymbol'))).toBe('Symbol(mysymbol)')
   expect(format('%o', { foo: 'bar' })).toBe("{ foo: 'bar' }")
@@ -402,7 +412,7 @@ it('object (%o)', () => {
     const error = new Error('mock error')
     delete error.stack
     expect(format('%o', error)).toBe(
-      "Error: mock error { message: 'mock error' }",
+      "Error: mock error { [message]: 'mock error' }",
     )
   })()
 
