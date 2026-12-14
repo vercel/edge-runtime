@@ -18,3 +18,23 @@ it.each([setTimeout, setInterval])(
     expect(result).toEqual(['tick', 42])
   },
 )
+
+it.each([setTimeout, setInterval])(
+  '%p preserves undefined before later callback arguments',
+  async (schedule) => {
+    const marker = {}
+    const result = await new Promise<[string, object]>((resolve) => {
+      const id = schedule(
+        (label: string = 'tick', value: object) => {
+          clearInterval(id)
+          resolve([label, value])
+        },
+        0,
+        undefined,
+        marker,
+      )
+    })
+    expect(result[0]).toBe('tick')
+    expect(result[1]).toBe(marker)
+  },
+)
