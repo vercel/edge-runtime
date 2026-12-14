@@ -40,6 +40,11 @@ describe('Response matchers', () => {
     )
   })
 
+  test('matches the zero status of an error response', () => {
+    expect(Response.error()).toHaveStatus(0)
+    expect(new Response()).not.toHaveStatus(0)
+  })
+
   test('reports the expected status range on failure', () => {
     const response = new Response(null, { status: 404 })
     expect(() => expect(response).toHaveStatus('Successful')).toThrow(
@@ -64,7 +69,6 @@ describe('Response matchers', () => {
     `)
 
     const json = { foo: 'bar' }
-    // @ts-expect-error See https://developer.mozilla.org/en-US/docs/Web/API/Response/json
     const response = Response.json(json)
 
     await expect(response).toHaveJSONBody(json)

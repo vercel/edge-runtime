@@ -71,7 +71,7 @@ export type Status =
   | 'Server Error'
 
 /** `toHaveStatus` parameters */
-export type StatusParams = [status: StatusCode | Status]
+export type StatusParams = [status: StatusCode | Status | 0]
 
 export type JSONType =
   | Record<string, unknown>
@@ -107,6 +107,7 @@ export interface ResponseMatchers<R = unknown> extends SharedMatchers<R> {
    * expect(new Response("OK", { status: 200 })).toHaveStatus("Successful")
    * expect(new Response("Internal Server Error", { status: 500 })).toHaveStatus("Server Error")
    * expect(new Response("OK")).not.toHaveStatus(201)
+   * expect(Response.error()).toHaveStatus(0)
    * @see
    * [@edge-runtime/jest-expect#toHaveStatus](https://edge-runtime.vercel.app/packages/jest-expect#tohavestatus)
    */
