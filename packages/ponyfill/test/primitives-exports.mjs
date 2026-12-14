@@ -16,6 +16,7 @@ test('ES modules and CommonJS share the same primitives', () => {
 
 test('the lazy loader is available in both module systems', () => {
   assert.equal(load, require('@edge-runtime/primitives/load').load)
+  assert.equal(typeof load().fetch, 'function')
   assert.equal(typeof load({}).fetch, 'function')
 })
 
