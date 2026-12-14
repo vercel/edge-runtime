@@ -94,7 +94,7 @@ export class AbortSignal extends EventTarget {
 
   static timeout(milliseconds) {
     const signal = createAbortSignal()
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       abortSignalAbort(
         signal,
         new DOMException(
@@ -103,6 +103,8 @@ export class AbortSignal extends EventTarget {
         ),
       )
     }, milliseconds)
+    // Match Node's AbortSignal.timeout without assuming a Node timer handle.
+    timer.unref?.()
     return signal
   }
 }
