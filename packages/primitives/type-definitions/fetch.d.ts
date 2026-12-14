@@ -1,8 +1,14 @@
-export class Request extends globalThis.Request {
+// Node declares clone as a function property. Refine the instance interface
+// so subclasses can still override the prototype method and call super.clone().
+export interface Request extends globalThis.Request {
   readonly headers: Headers
   readonly duplex: 'half'
-  constructor(input: RequestInfo | URL, init?: RequestInit)
   clone(): Request
+}
+
+export declare const Request: {
+  readonly prototype: Request
+  new (input: RequestInfo | URL, init?: RequestInit): Request
 }
 
 export class Response extends globalThis.Response {

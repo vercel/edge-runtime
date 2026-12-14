@@ -19,6 +19,12 @@ fetch(url.href)
 const request = new Request(url, { duplex: 'half' })
 const duplex: 'half' = request.duplex
 fetch(request, { duplex })
+class CustomRequest extends Request {
+  override clone(): Request {
+    return super.clone()
+  }
+}
+const customDuplex: 'half' = new CustomRequest(url).clone().duplex
 const copy: Request = request.clone()
 const clonedDuplex: 'half' = copy.clone().duplex
 
