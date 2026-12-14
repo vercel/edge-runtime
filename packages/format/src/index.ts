@@ -385,10 +385,8 @@ export function createFormat(opts: FormatterOptions = {}) {
   ) {
     const output = new Array(length)
     for (let i = 0; i < length; ++i) {
-      output[i] =
-        value.length > 0 && kind(value[0], 'number')
-          ? String(value[i])
-          : formatBigInt(value[i] as any as bigint)
+      const item = value[i]
+      output[i] = kind(item, 'bigint') ? formatBigInt(item) : formatNumber(item)
     }
     if (ctx.showHidden) {
       // .buffer goes last, it's not a primitive like the others.
@@ -440,6 +438,10 @@ export function createFormat(opts: FormatterOptions = {}) {
   return format
 }
 
+function formatNumber(value: number) {
+  return Object.is(value, -0) ? '-0' : String(value)
+}
+
 const formatBigInt = (bigint: bigint) => `${bigint}n`
 
 // Read conversion hooks once, in string-hint order. Catching TypeError from
@@ -460,10 +462,6 @@ function tryStringConversion(value: Record<PropertyKey, unknown>) {
     }
     if (exotic) throw new TypeError('Cannot convert object to primitive value')
   }
-}
-
-function formatNumber(value: number) {
-  return Object.is(value, -0) ? '-0' : String(value)
 }
 
 function formatPrimitive(value: unknown) {

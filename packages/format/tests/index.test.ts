@@ -382,6 +382,14 @@ it('inspects values left after formatting the string', () => {
   )
 })
 
+it('preserves signed zero in floating-point arrays', () => {
+  for (const ArrayType of [Float32Array, Float64Array]) {
+    const values = new ArrayType([0, -0])
+    expect(format('%O', values)).toBe(`${ArrayType.name}(2) [ 0, -0 ]`)
+    expect(format('%o', values)).toContain('  0,\n  -0,')
+  }
+})
+
 it('preserves the sign of zero after numeric conversion', () => {
   expect(format(-0)).toBe('-0')
   expect(format('%s %o %O', -0, -0, -0)).toBe('-0 -0 -0')
