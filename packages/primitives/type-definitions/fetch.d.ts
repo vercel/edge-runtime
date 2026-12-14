@@ -2,6 +2,7 @@ export class Request extends globalThis.Request {
   readonly headers: Headers
   readonly duplex: 'half'
   constructor(input: RequestInfo | URL, init?: RequestInit)
+  clone(): Request
 }
 
 export class Response extends globalThis.Response {

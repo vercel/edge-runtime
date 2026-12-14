@@ -9,6 +9,8 @@ fetch(url.href)
 const request = new Request(url, { duplex: 'half' })
 const duplex: 'half' = request.duplex
 fetch(request, { duplex })
+const copy: Request = request.clone()
+const clonedDuplex: 'half' = copy.clone().duplex
 
 // @ts-expect-error Only half duplex is supported.
 new Request(url, { duplex: 'full' })
