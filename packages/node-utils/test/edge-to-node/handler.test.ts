@@ -204,6 +204,42 @@ it.each(['before piping', 'after the first chunk'])(
   },
 )
 
+it('applies backpressure while response writes are corked', async () => {
+  const chunks = 8
+  let produced = 0
+  let producedWhileCorked = 0
+  let neededDrain = false
+  let chunkSize = 0
+  server = await runTestServer({
+    async handler(req, res) {
+      chunkSize = res.writableHighWaterMark
+      const body = new Edge.ReadableStream({
+        pull(controller) {
+          controller.enqueue(new Uint8Array(chunkSize).fill(produced++))
+          if (produced === chunks) controller.close()
+        },
+      })
+
+      // Hold the first write until the stream has run its pending pulls.
+      res.cork()
+      transformToNode(() => new Edge.Response(body))(req, res)
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      producedWhileCorked = produced
+      neededDrain = res.writableNeedDrain
+      res.uncork()
+    },
+  })
+
+  const response = await server.fetch('/')
+  const bytes = new Uint8Array(await response.arrayBuffer())
+  expect(neededDrain).toBe(true)
+  expect(producedWhileCorked).toBeLessThan(chunks)
+  expect(bytes.byteLength).toBe(chunks * chunkSize)
+  expect(bytes.every((byte, i) => byte === Math.floor(i / chunkSize))).toBe(
+    true,
+  )
+})
+
 it('terminates the response when the body fails after a chunk', async () => {
   let fail!: () => void
   const body = new Edge.ReadableStream({
