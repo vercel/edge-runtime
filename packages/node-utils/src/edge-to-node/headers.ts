@@ -1,11 +1,10 @@
-import { Headers } from '@edge-runtime/primitives'
+import type { Headers } from '@edge-runtime/primitives'
 import type { OutgoingHttpHeaders, ServerResponse } from 'node:http'
 
 export function toOutgoingHeaders(headers?: Headers): OutgoingHttpHeaders {
   const outputHeaders: OutgoingHttpHeaders = {}
   if (headers) {
-    const _headers = new Headers(headers).entries()
-    for (const [name, value] of _headers) {
+    for (const [name, value] of headers.entries()) {
       outputHeaders[name] =
         name === 'set-cookie' ? headers.getSetCookie() : value
     }

@@ -170,10 +170,11 @@ importers:
         version: link:../jest-environment
 
   packages/node-utils:
-    devDependencies:
+    dependencies:
       '@edge-runtime/primitives':
         specifier: workspace:*
         version: link:../primitives
+    devDependencies:
       '@types/test-listen':
         specifier: 1.1.2
         version: 1.1.2
@@ -185,13 +186,14 @@ importers:
         version: 8.0.0(ts-node@10.9.2)(typescript@5.9.3)
 
   packages/ponyfill:
+    dependencies:
+      '@edge-runtime/primitives':
+        specifier: workspace:*
+        version: link:../primitives
     devDependencies:
       '@edge-runtime/jest-environment':
         specifier: workspace:*
         version: link:../jest-environment
-      '@edge-runtime/primitives':
-        specifier: workspace:*
-        version: link:../primitives
       '@edge-runtime/vm':
         specifier: workspace:*
         version: link:../vm

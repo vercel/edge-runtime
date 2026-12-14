@@ -4,7 +4,6 @@
   "homepage": "https://edge-runtime.vercel.app/packages/ponyfill",
   "version": "4.0.0",
   "main": "src/index.js",
-  "module": "dist/index.mjs",
   "repository": {
     "directory": "packages/ponyfill",
     "type": "git",
@@ -26,9 +25,11 @@
     "standard",
     "web"
   ],
+  "dependencies": {
+    "@edge-runtime/primitives": "workspace:*"
+  },
   "devDependencies": {
     "@edge-runtime/jest-environment": "workspace:*",
-    "@edge-runtime/primitives": "workspace:*",
     "@edge-runtime/vm": "workspace:*",
     "acorn": "8.14.0",
     "acorn-loose": "8.4.0",
