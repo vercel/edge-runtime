@@ -5,7 +5,7 @@ import { resolve } from 'path'
 jest.setTimeout(20000)
 const execAsync = promisify(exec)
 
-it('handles correctly unhandled rejections', async () => {
+it('aborts invalid response chunks without unhandled rejections', async () => {
   const result = await execAsync(
     `ts-node --transpile-only ${resolve(
       __dirname,
@@ -19,7 +19,7 @@ it('handles correctly unhandled rejections', async () => {
   })
 })
 
-it('reports unhandled rejection for pull errors', async () => {
+it('logs pull errors and returns 500 without unhandled rejections', async () => {
   const result = await execAsync(
     `NODE_NO_WARNINGS=1 ts-node --transpile-only ${resolve(
       __dirname,
