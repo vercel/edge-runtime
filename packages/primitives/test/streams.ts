@@ -40,3 +40,7 @@ byob.releaseLock()
 const fromStream: Edge.ReadableStreamBYOBReader = bytes.getReader({
   mode: 'byob',
 })
+const inferred: InstanceType<typeof Edge.ReadableStreamBYOBReader> = fromStream
+const closed: Promise<void> = inferred.closed
+// @ts-expect-error A BYOB reader requires a byte stream.
+new Edge.ReadableStreamBYOBReader(source)

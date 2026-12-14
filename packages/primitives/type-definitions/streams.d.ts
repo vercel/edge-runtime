@@ -1,16 +1,9 @@
-// Keep the existing constructor signature for callers with a Uint8Array stream.
-declare class BYOBReader {
-  constructor(stream: ReadableStream<Uint8Array>)
-  get closed(): Promise<undefined>
-  cancel(reason?: any): Promise<void>
-  read<T extends ArrayBufferView>(
-    view: T,
-  ): Promise<{ done: false; value: T } | { done: true; value: T | undefined }>
-  releaseLock(): void
-}
-
 export type ReadableStreamBYOBReader = globalThis.ReadableStreamBYOBReader
-export declare const ReadableStreamBYOBReader: typeof BYOBReader
+export declare const ReadableStreamBYOBReader: {
+  prototype: ReadableStreamBYOBReader
+  // Keep accepting Uint8Array streams without narrowing their backing buffer.
+  new (stream: ReadableStream<Uint8Array>): ReadableStreamBYOBReader
+}
 
 export type CompressionStream = globalThis.CompressionStream
 export declare const CompressionStream: typeof globalThis.CompressionStream
