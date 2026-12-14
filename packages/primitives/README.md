@@ -11,6 +11,8 @@
 
 ## Install
 
+Requires Node.js 18.17 or later.
+
 Using npm:
 
 ```sh
