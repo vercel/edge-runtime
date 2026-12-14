@@ -10,20 +10,28 @@ npm install @edge-runtime/jest-expect
 
 ### Usage
 
-Add the following in your `jest.config.js` file:
+Register the matchers after Jest installs `expect`. For a new configuration, create `jest.config.cjs` with the following contents. If you already have a Jest configuration, append `'@edge-runtime/jest-expect'` to its [`setupFilesAfterEnv`](https://jestjs.io/docs/configuration#setupfilesafterenv-array) array.
 
 ```js
-// See https://jestjs.io/docs/configuration#setupfilesafterenv-array
-setupFilesAfterEnv: ['@edge-runtime/jest-expect'],
+module.exports = {
+  setupFilesAfterEnv: ['@edge-runtime/jest-expect'],
+}
 ```
 
-To include the TypeScript types, add the following in your `tsconfig.json` file:
+For TypeScript, add this import to a declaration file that your test project already includes, such as `jest.d.ts`. This loads the matcher types without replacing your project's `include` list.
 
-```json
-// See https://www.typescriptlang.org/tsconfig#include
-"include": [
-  "node_modules/@edge-runtime/jest-expect"
-]
+```ts
+import '@edge-runtime/jest-expect'
+```
+
+Try the matchers in a test. Status checks are synchronous. Await body checks so Jest waits for them to finish.
+
+```js
+test('checks a response', async () => {
+  const response = new Response('ok')
+  expect(response).toHaveStatus(200)
+  await expect(response).toHaveTextBody('ok')
+})
 ```
 
 ### API
@@ -33,11 +41,16 @@ To include the TypeScript types, add the following in your `tsconfig.json` file:
 It checks for HTTP status code or message correctness:
 
 ```js
-const response = new Response('OK')
+test('checks response codes and ranges', () => {
+  const response = new Response('OK')
 
-expect(response).toHaveStatus(200)
-expect(response).toHaveStatus('Successful')
-expect(response).not.toHaveStatus(201)
+  expect(response).toHaveStatus(200)
+  expect(response).toHaveStatus('Successful')
+  expect(response).not.toHaveStatus(201)
+
+  const failure = new Response('Internal Server Error', { status: 500 })
+  expect(failure).toHaveStatus('Server Error')
+})
 ```
 
 #### .toHaveJSONBody
@@ -45,10 +58,12 @@ expect(response).not.toHaveStatus(201)
 It checks if an HTTP request/response body is a JSON:
 
 ```js
-const response = Response.json({ hello: 'world' })
+test('checks the JSON response', async () => {
+  const response = Response.json({ hello: 'world' })
 
-expect(response).toHaveJSONBody({ hello: 'world' })
-expect(response).not.toHaveJSONBody({ foo: 'baz' })
+  await expect(response).toHaveJSONBody({ hello: 'world' })
+  await expect(response).not.toHaveJSONBody({ foo: 'baz' })
+})
 ```
 
 #### .toHaveTextBody
@@ -56,11 +71,28 @@ expect(response).not.toHaveJSONBody({ foo: 'baz' })
 It checks if an HTTP request/response body is a text:
 
 ```js
-const request = new Request('http://example.com', {
-  method: 'POST',
-  body: 'Hello World',
-})
+test('checks the request text', async () => {
+  const request = new Request('https://example.org/', {
+    method: 'POST',
+    body: 'Hello World',
+  })
 
-expect(request).toHaveTextBody('hello world')
-expect(request).not.toHaveTextBody('foo bar')
+  await expect(request).toHaveTextBody('Hello World')
+  await expect(request).not.toHaveTextBody('foo bar')
+})
+```
+
+### Nested assertions
+
+Jest checks nested matchers synchronously. You can use `expect.toHaveStatus` inside `expect.objectContaining`. Read the body in a separate awaited assertion.
+
+```js
+test('checks a nested response', async () => {
+  const result = { response: Response.json({ ok: true }) }
+
+  expect(result).toEqual(
+    expect.objectContaining({ response: expect.toHaveStatus(200) }),
+  )
+  await expect(result.response).toHaveJSONBody({ ok: true })
+})
 ```
