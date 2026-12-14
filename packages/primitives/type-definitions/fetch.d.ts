@@ -1,6 +1,7 @@
 export class Request extends globalThis.Request {
   readonly headers: Headers
-  readonly duplex: string
+  readonly duplex: 'half'
+  constructor(input: RequestInfo | URL, init?: RequestInit)
 }
 
 export class Response extends globalThis.Response {
@@ -9,7 +10,7 @@ export class Response extends globalThis.Response {
 }
 
 export type RequestInfo = string | Request | globalThis.Request
-export type RequestInit = globalThis.RequestInit
+export type RequestInit = globalThis.RequestInit & { duplex?: 'half' }
 declare const fetchImplementation: (
   info: RequestInfo | URL,
   init?: RequestInit,
