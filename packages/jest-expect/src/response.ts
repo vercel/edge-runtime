@@ -1,11 +1,11 @@
-import type { StatusParams } from './types'
+import type { Status, StatusParams } from './types'
 
 function assertResponse(actual: unknown): asserts actual is Response {
   if (actual instanceof Response) return
   throw new Error('Expected a Response instance')
 }
 
-const HTTP_STATUS_CODE_RANGES = {
+const HTTP_STATUS_CODE_RANGES: Record<number, Status> = {
   '1': 'Informational',
   '2': 'Successful',
   '3': 'Redirection',
@@ -13,26 +13,23 @@ const HTTP_STATUS_CODE_RANGES = {
   '5': 'Server Error',
 }
 
-type HttpStatusCodeRange = keyof typeof HTTP_STATUS_CODE_RANGES
-
 expect.extend({
   toHaveStatus(actual, ...args: StatusParams) {
     assertResponse(actual)
     const [status] = args
     if (typeof status === 'string') {
-      const httpStatusCodeRange =
-        actual.status.toString()[0] as HttpStatusCodeRange
-      const matchedRange = HTTP_STATUS_CODE_RANGES[httpStatusCodeRange]
-      const statusRange = Object.keys(httpStatusCodeRange).find(
-        (k) => httpStatusCodeRange[k as HttpStatusCodeRange] === status,
-      )
-
+      const matchedRange =
+        HTTP_STATUS_CODE_RANGES[Math.floor(actual.status / 100)]
       const pass = matchedRange === status
       return {
-        message: () =>
-          `expected ${actual.status} (${matchedRange})${
-            pass ? ' not' : ''
-          } to be in status range (${statusRange}xx)`,
+        message: () => {
+          const expected = Object.entries(HTTP_STATUS_CODE_RANGES).find(
+            ([, label]) => label === status,
+          )
+          const range = expected ? `${expected[0]}xx` : status
+          const label = matchedRange ? ` (${matchedRange})` : ''
+          return `expected ${actual.status}${label}${pass ? ' not' : ''} to be in status range (${range})`
+        },
         pass,
       }
     }

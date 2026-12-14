@@ -70,8 +70,8 @@ export type Status =
   | 'Client Error'
   | 'Server Error'
 
-/** `toHaveStatusCode` parameters */
-export type StatusParams = [status: StatusCode | Status]
+/** `toHaveStatus` parameters */
+export type StatusParams = [status: StatusCode | Status | 0]
 
 export type JSONType =
   | Record<string, unknown>
@@ -97,30 +97,36 @@ interface SharedMatchers<R = unknown> {
   toHaveTextBody(body: string): R
 }
 
-export interface ResponseMatchers<R = unknown> extends SharedMatchers<R> {
+interface StatusMatchers<R> {
   /**
    * @description
-   * Assert whether a response has a specific status code or status type.
+   * Assert whether a response has a specific status code or belongs to a status range.
    * @example
    *
    * expect(new Response("OK", { status: 200 })).toHaveStatus(200)
    * expect(new Response("OK", { status: 200 })).toHaveStatus("Successful")
-   * expect(new Response("Internal Server Error"), {status: 500}).toHaveStatus("Server Error")
+   * expect(new Response("Internal Server Error", { status: 500 })).toHaveStatus("Server Error")
    * expect(new Response("OK")).not.toHaveStatus(201)
+   * expect(Response.error()).toHaveStatus(0)
    * @see
-   * [@edge-runtime/jest-environment#toHaveStatus](https://edge-runtime.vercel.app/packages/jest-environment#tohavestatus)
+   * [@edge-runtime/jest-expect#toHaveStatus](https://edge-runtime.vercel.app/packages/jest-expect#tohavestatus)
    */
   toHaveStatus(...args: StatusParams): R
 }
 
+export interface ResponseMatchers<R = unknown>
+  extends SharedMatchers<R>, StatusMatchers<R> {}
+
 export interface RequestMatchers<R = unknown> extends SharedMatchers<R> {}
+
+// Only status checks can return a synchronous asymmetric match.
+type AsymmetricResult = { asymmetricMatch(other: unknown): boolean }
+type AsymmetricStatus = StatusMatchers<AsymmetricResult>
 
 declare global {
   namespace jest {
-    interface Expect extends RequestMatchers, ResponseMatchers {}
+    interface Expect extends AsymmetricStatus {}
     interface Matchers<R> extends RequestMatchers<R>, ResponseMatchers<R> {}
-    interface InverseAsymmetricMatchers
-      extends RequestMatchers,
-        ResponseMatchers {}
+    interface InverseAsymmetricMatchers extends AsymmetricStatus {}
   }
 }
