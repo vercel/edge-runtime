@@ -69,7 +69,7 @@ export function load(scopedContext = {}) {
   Object.assign(context, {
     AbortController: abortControllerImpl.AbortController,
     AbortSignal: abortControllerImpl.AbortSignal,
-    DOMException: abortControllerImpl.DOMException,
+    DOMException,
   })
 
   /** @type {import('../../type-definitions/url')} */
