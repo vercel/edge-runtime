@@ -11,10 +11,14 @@ export type EventTarget = globalThis.EventTarget
 // callers that explicitly supplied an event map in earlier releases.
 export const EventTarget: {
   prototype: EventTarget
+  // Calls without type arguments select the first matching overload.
+  new (): EventTarget
   new <
-    Map extends Record<string, ShimEvent> | void = void,
+    Map extends Record<string, ShimEvent>,
     Mode extends 'standard' | 'strict' = 'standard',
-  >(): void extends Map ? EventTarget : ShimTarget<Exclude<Map, void>, Mode>
+  >(): ShimTarget<Map, Mode>
+  // InstanceType infers from the last overload, so repeat the host signature.
+  new (): EventTarget
 }
 
 export declare class FetchEvent extends Event {

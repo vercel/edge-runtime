@@ -1,3 +1,4 @@
+import type { Event as ShimEvent } from 'event-target-shim'
 import {
   Event as EdgeEvent,
   EventTarget as Target,
@@ -28,10 +29,24 @@ const inferred: InstanceType<typeof Target> = nativeTarget
 class CustomTarget extends Target {}
 new CustomTarget().dispatchEvent(rejection)
 
-const mapped = new Target<
-  { ready: import('event-target-shim').Event<'ready'> },
-  'strict'
->()
+const mapped = new Target<{ ready: ShimEvent<'ready'> }, 'strict'>()
 mapped.addEventListener('ready', (event) => {
   const name: 'ready' = event.type
 })
+
+class MappedTarget<M extends Record<string, ShimEvent>> extends Target<M> {}
+class StrictTarget<M extends Record<string, ShimEvent>> extends Target<
+  M,
+  'strict'
+> {}
+
+type ReadyMap = { ready: ShimEvent<'ready'> }
+new MappedTarget<ReadyMap>().addEventListener('ready', (event) => {
+  const name: 'ready' = event.type
+})
+const strict = new StrictTarget<ReadyMap>()
+strict.addEventListener('ready', (event) => {
+  const name: 'ready' = event.type
+})
+// @ts-expect-error strict targets only accept listeners for known events
+strict.addEventListener('other', () => {})
