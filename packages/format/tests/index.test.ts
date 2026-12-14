@@ -51,6 +51,20 @@ it('uses the array type when an intermediate prototype shadows constructor', () 
   expect(format(value)).toBe("[ 1, constructor: { name: 'label' } ]")
 })
 
+it('keeps array slots and properties without an array prototype', () => {
+  const values = Object.setPrototypeOf(
+    Object.assign(Array(3), { 1: 42, x: 2 }),
+    null,
+  )
+  expect(format(values)).toBe(
+    '[Array(3): null prototype] [ <1 empty item>, 42, <1 empty item>, x: 2 ]',
+  )
+  expect(format('%o', values)).toContain('length: 3')
+  expect(format(Object.setPrototypeOf([], null))).toBe(
+    '[Array(0): null prototype] []',
+  )
+})
+
 it('groups array holes separately from undefined and named properties', () => {
   expect(format(Array(3))).toBe('[ <3 empty items> ]')
   const array = Object.assign(Array(4), { 1: undefined, keys: 'label' })

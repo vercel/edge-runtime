@@ -15,6 +15,7 @@ import {
   ObjectGetOwnPropertySymbols,
   ObjectKeys,
   ObjectPrototypePropertyIsEnumerable,
+  ReflectGetPrototypeOf,
   SetPrototypeGetSize,
   StringPrototypeIncludes,
   SymbolIterator,
@@ -174,15 +175,20 @@ export function createFormat(opts: FormatterOptions = {}) {
     let braces: [string, string] = ['', '']
     let noIterator = true
 
-    if (SymbolIterator in (value as object)) {
+    // Removing Array.prototype removes the iterator but leaves indexed slots intact.
+    const bareArray =
+      constructor === undefined &&
+      Array.isArray(value) &&
+      ReflectGetPrototypeOf(value) === null
+    if (bareArray || SymbolIterator in (value as object)) {
       noIterator = false
 
       if (Array.isArray(value)) {
-        // Only set the constructor for non ordinary ("Array [...]") arrays.
-        const prefix =
-          constructor !== 'Array'
-            ? getPrefix(constructor, `(${value.length})`)
-            : ''
+        const prefix = bareArray
+          ? `[Array(${value.length}): null prototype] `
+          : constructor === 'Array'
+            ? ''
+            : getPrefix(constructor, `(${value.length})`)
         const indices: string[] = []
         keys = getArrayKeys(value, value.length, ctx.showHidden, indices)
         braces = [`${prefix}[`, ']']
