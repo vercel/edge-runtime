@@ -1,6 +1,6 @@
 import { ReadableStream } from '@edge-runtime/ponyfill'
 import { once } from 'events'
-import { PassThrough } from 'stream'
+import { PassThrough, Writable } from 'stream'
 
 import {
   consumeUint8ArrayReadableStream,
@@ -58,6 +58,58 @@ describe('pipeBodyStreamToResponse', () => {
     await piping
     expect(body.locked).toBe(false)
     expect(response.listenerCount('drain')).toBe(0)
+  })
+
+  test.each(['before', 'during'])(
+    'cancels when the response finishes %s piping without closing',
+    async (when) => {
+      const cancel = jest.fn()
+      const body = new ReadableStream<Uint8Array>({ cancel })
+      const response = new PassThrough({ autoDestroy: false })
+      const finished = once(response, 'finish')
+      if (when === 'before') {
+        response.end()
+        await finished
+      }
+
+      const piping = pipeBodyStreamToResponse(body, response)
+      if (when === 'during') {
+        response.end()
+        await finished
+      }
+
+      expect(response.destroyed).toBe(false)
+      expect(cancel).toHaveBeenCalledTimes(1)
+      await piping
+      expect(body.locked).toBe(false)
+      expect(response.listenerCount('drain')).toBe(0)
+      expect(response.listenerCount('finish')).toBe(0)
+      expect(response.listenerCount('close')).toBe(0)
+    },
+  )
+
+  test('does not write a queued chunk after end while finish is pending', async () => {
+    const cancel = jest.fn()
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array([42]))
+      },
+      cancel,
+    })
+    const response = new Writable({
+      final(callback) {
+        setImmediate(callback)
+      },
+    })
+    const write = jest.spyOn(response, 'write')
+    const finished = once(response, 'finish')
+    const piping = pipeBodyStreamToResponse(body, response)
+    response.end()
+
+    await Promise.all([piping, finished])
+    expect(write).not.toHaveBeenCalled()
+    expect(cancel).toHaveBeenCalledTimes(1)
+    expect(body.locked).toBe(false)
   })
 
   test('propagates cancellation errors while waiting for drain', async () => {

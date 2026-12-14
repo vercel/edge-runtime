@@ -146,25 +146,31 @@ export async function pipeBodyStreamToResponse(
 ) {
   if (!body) return
 
-  // If the client has already disconnected, then we don't need to pipe anything.
-  if (res.destroyed) return body.cancel()
+  if (res.destroyed || res.writableEnded) return body.cancel()
 
   const reader = body.getReader()
   let cancellation: Promise<void> | undefined
   let resolveDrain: (() => void) | undefined
   const onDrain = () => resolveDrain?.()
-  const onClose = () => {
-    // A pending read may never produce another chunk after the client leaves.
-    cancellation = reader.cancel()
+  const onStop = () => {
+    // A writable may finish without closing, or emit both events. Keep the
+    // first cancellation promise so a later close cannot hide its failure.
+    cancellation ??= reader.cancel()
     onDrain()
   }
 
   res.on('drain', onDrain)
-  res.once('close', onClose)
+  res.once('finish', onStop)
+  res.once('close', onStop)
   try {
     while (!cancellation) {
       const { done, value } = await reader.read()
       if (done || cancellation) break
+      // end() prevents writes immediately, even while _final delays finish.
+      if (res.writableEnded || res.destroyed) {
+        onStop()
+        break
+      }
 
       assertByteChunk(reader, value)
       try {
@@ -179,7 +185,8 @@ export async function pipeBodyStreamToResponse(
       })
     }
   } finally {
-    res.off('close', onClose)
+    res.off('finish', onStop)
+    res.off('close', onStop)
     res.off('drain', onDrain)
     reader.releaseLock()
     if (cancellation) await cancellation
