@@ -7,7 +7,6 @@ import {
   DatePrototypeGetTime,
   DatePrototypeToISOString,
   getConstructorName,
-  getOwnNonIndexProperties,
   getPrefix,
   isTypedArray,
   kind,
@@ -16,7 +15,6 @@ import {
   ObjectGetOwnPropertySymbols,
   ObjectKeys,
   ObjectPrototypePropertyIsEnumerable,
-  PropertyFilter,
   SetPrototypeGetSize,
   StringPrototypeIncludes,
   SymbolIterator,
@@ -175,9 +173,6 @@ export function createFormat(opts: FormatterOptions = {}) {
     ) => string[] = () => []
     let braces: [string, string] = ['', '']
     let noIterator = true
-    const filter = ctx.showHidden
-      ? PropertyFilter.ALL_PROPERTIES
-      : PropertyFilter.ONLY_ENUMERABLE
 
     if (SymbolIterator in (value as object)) {
       noIterator = false
@@ -188,7 +183,7 @@ export function createFormat(opts: FormatterOptions = {}) {
           constructor !== 'Array'
             ? getPrefix(constructor, `(${value.length})`)
             : ''
-        keys = getOwnNonIndexProperties(value, filter)
+        keys = getArrayKeys(value, value.length, ctx.showHidden)
         braces = [`${prefix}[`, ']']
         if (value.length === 0 && keys.length === 0) {
           return `${braces[0]}]`
@@ -213,11 +208,11 @@ export function createFormat(opts: FormatterOptions = {}) {
         }
         braces = [`${prefix}{`, '}']
       } else if (isTypedArray(value)) {
-        keys = getOwnNonIndexProperties(value, filter)
         const size = TypedArrayPrototypeGetLength.call(value)
+        keys = getArrayKeys(value, size, ctx.showHidden)
         const prefix = getPrefix(constructor, `(${size})`)
         braces = [`${prefix}[`, ']']
-        if (value.length === 0 && keys.length === 0) return `${braces[0]}]`
+        if (size === 0 && keys.length === 0) return `${braces[0]}]`
         formatter = formatTypedArray.bind(null, size)
       } else {
         noIterator = true
@@ -385,13 +380,12 @@ export function createFormat(opts: FormatterOptions = {}) {
     ctx: Context,
     value: TypedArray,
     recurseTimes: number | null | undefined,
+    visibleKeys: Set<string | symbol>,
   ) {
     const output = new Array(length)
     for (let i = 0; i < length; ++i) {
-      output[i] =
-        value.length > 0 && kind(value[0], 'number')
-          ? String(value[i])
-          : formatBigInt(value[i] as any as bigint)
+      const item = value[i]
+      output[i] = kind(item, 'bigint') ? formatBigInt(item) : String(item)
     }
     if (ctx.showHidden) {
       // .buffer goes last, it's not a primitive like the others.
@@ -402,7 +396,9 @@ export function createFormat(opts: FormatterOptions = {}) {
         'byteLength',
         'byteOffset',
         'buffer',
-      ] as Array<keyof TypedArray>) {
+      ] as const) {
+        // Shadowing own properties are rendered from descriptors below.
+        if (visibleKeys.has(key)) continue
         const str = formatValue(ctx, value[key], recurseTimes)
         ArrayPrototypePush.call(output, `[${String(key)}]: ${str}`)
       }
@@ -582,6 +578,24 @@ function makeCircularReplacer() {
     }
     return value
   }
+}
+
+function getArrayKeys(
+  value: unknown[] | TypedArray,
+  length: number,
+  showHidden?: boolean,
+) {
+  return getKeys(value, showHidden).filter((key) => {
+    if (typeof key === 'symbol') return true
+    // Only canonical indices are formatted separately. Keep names like "01".
+    const index = Number(key)
+    return !(
+      Number.isInteger(index) &&
+      index >= 0 &&
+      index < length &&
+      String(index) === key
+    )
+  })
 }
 
 // Look up the keys of the object.

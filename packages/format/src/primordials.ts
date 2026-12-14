@@ -55,34 +55,6 @@ const typedArrayStrings = new Set([
   '[object Uint32Array]',
 ])
 
-export const enum PropertyFilter {
-  ALL_PROPERTIES = 0,
-  ONLY_ENUMERABLE = 1,
-}
-
-export function getOwnNonIndexProperties(
-  object: unknown[] | TypedArray,
-  filter: PropertyFilter,
-): string[] {
-  const length = Array.isArray(object)
-    ? object.length
-    : TypedArrayPrototypeGetLength.call(object)
-  const keys =
-    filter === PropertyFilter.ONLY_ENUMERABLE
-      ? ObjectKeys(object)
-      : ObjectGetOwnPropertyNames(object)
-  return keys.filter((key) => {
-    // Only canonical indices are formatted separately. Keep names like "01".
-    const index = Number(key)
-    return !(
-      Number.isInteger(index) &&
-      index >= 0 &&
-      index < length &&
-      String(index) === key
-    )
-  })
-}
-
 export const isTypedArray = (value: unknown): value is TypedArray =>
   kind(value, 'object') &&
   typedArrayStrings.has(ObjectPrototypeToString.call(value))

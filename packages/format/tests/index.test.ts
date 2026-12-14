@@ -19,6 +19,35 @@ it('inspects arrays with an own keys property', () => {
   expect(format(bytes)).toBe('Uint8Array(1) [ 2, keys: [Getter] ]')
 })
 
+it('keeps visible and hidden symbol properties on arrays', () => {
+  for (const value of [Array(2), new Uint8Array(2)]) {
+    Object.defineProperty(value, Symbol('visible'), {
+      enumerable: true,
+      value: 1,
+    })
+    Object.defineProperty(value, Symbol('hidden'), { value: 2 })
+    expect(format(value)).toContain('[Symbol(visible)]: 1')
+    expect(format(value)).not.toContain('[Symbol(hidden)]')
+    expect(format('%o', value)).toContain('[Symbol(hidden)]: 2')
+  }
+})
+
+it('inspects shadowed typed array metadata without reading getters', () => {
+  const bytes = new Uint8Array([2])
+  for (const key of ['length', 'byteLength', 'buffer']) {
+    Object.defineProperty(bytes, key, {
+      enumerable: true,
+      get() {
+        throw new Error('unexpected getter call')
+      },
+    })
+  }
+  expect(format(bytes)).toContain('Uint8Array(1) [')
+  const hidden = format('%o', bytes)
+  expect(hidden).toContain('length: [Getter]')
+  expect(hidden).not.toContain('[length]:')
+})
+
 it('first argument', () => {
   expect(format()).toBe('')
   expect(format('')).toBe('')
