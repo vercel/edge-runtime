@@ -4,6 +4,8 @@
 '@edge-runtime/vm': patch
 ---
 
+Prevent rejected `respondWith()` promises from going unhandled while an async fetch listener is still running.
+
 Prevent cleanup of rejected `waitUntil()` tasks from creating additional unhandled rejections.
 
 Include in-flight requests when the server waits for background work or closes. Include follow-up tasks registered while earlier work is pending.

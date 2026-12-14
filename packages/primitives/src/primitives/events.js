@@ -1,3 +1,5 @@
+import { isPromise } from 'node:util/types'
+
 export class FetchEvent extends Event {
   #inputs
   #waiters
@@ -10,6 +12,9 @@ export class FetchEvent extends Event {
   }
 
   respondWith = (response) => {
+    // Dispatch awaits the listener first. Observe a rejection immediately
+    // but keep the original promise so dispatch still sees the failure.
+    if (isPromise(response)) response.catch(() => {})
     this.response = response
   }
 
