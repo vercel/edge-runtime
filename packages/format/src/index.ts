@@ -275,18 +275,18 @@ export function createFormat(opts: FormatterOptions = {}) {
         : `[${constructor || 'Object'}]`
     }
 
+    // Entries and own properties are siblings, so both consume one level.
+    if (recurseTimes != null) recurseTimes--
     ctx.seen.push(value)
     const visibleKeys = new Set<string | symbol>(keys)
 
-    // Entries and own properties are siblings, so both consume one level.
-    const childDepth = recurseTimes == null ? recurseTimes : recurseTimes - 1
-    const output = formatter(ctx, value, childDepth, visibleKeys, keys)
+    const output = formatter(ctx, value, recurseTimes, visibleKeys, keys)
     for (let i = 0; i < keys.length; i++) {
       output.push(
         formatProperty(
           ctx,
           value as object,
-          childDepth,
+          recurseTimes,
           visibleKeys,
           keys[i],
           false,
