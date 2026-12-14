@@ -23,13 +23,6 @@ export interface EdgeVMOptions<T extends EdgeContext> {
   initialCode?: string
 }
 
-/**
- * Store handlers that the user defined from code so that we can invoke them
- * from the Node.js realm.
- */
-let unhandledRejectionHandlers: RejectionHandler[]
-let uncaughtExceptionHandlers: ErrorHandler[]
-
 export class EdgeVM<T extends EdgeContext = EdgeContext> extends VM<T> {
   public readonly dispatchFetch: DispatchFetch
 
@@ -44,23 +37,23 @@ export class EdgeVM<T extends EdgeContext = EdgeContext> extends VM<T> {
     })
 
     Object.defineProperty(this.context, '__onUnhandledRejectionHandlers', {
-      set: registerUnhandledRejectionHandlers,
+      set: rejectionHandlers.update,
       configurable: false,
       enumerable: false,
     })
     Object.defineProperty(this, '__rejectionHandlers', {
-      get: () => unhandledRejectionHandlers,
+      get: () => rejectionHandlers.current,
       configurable: false,
       enumerable: false,
     })
 
     Object.defineProperty(this.context, '__onErrorHandlers', {
-      set: registerUncaughtExceptionHandlers,
+      set: errorHandlers.update,
       configurable: false,
       enumerable: false,
     })
     Object.defineProperty(this, '__errorHandlers', {
-      get: () => uncaughtExceptionHandlers,
+      get: () => errorHandlers.current,
       configurable: false,
       enumerable: false,
     })
@@ -144,32 +137,59 @@ function patchInstanceOf(item: string, ctx: any) {
   )
 }
 
-/**
- * Register system-level handlers to make sure that we report to the user
- * whenever there is an unhandled rejection or exception before the process crashes.
- * Do it on demand so we don't swallow rejections/errors for no reason.
- */
-function registerUnhandledRejectionHandlers(handlers: RejectionHandler[]) {
-  if (!unhandledRejectionHandlers) {
-    process.on(
-      'unhandledRejection',
-      function invokeRejectionHandlers(reason, promise) {
-        unhandledRejectionHandlers.forEach((handler) =>
-          handler({ reason, promise }),
-        )
-      },
-    )
-  }
-  unhandledRejectionHandlers = handlers
+// Keep stable callbacks so the last removal restores Node's default behavior.
+// A callback may still be in an in-progress emission after it is detached.
+function invokeRejectionHandlers(reason: unknown, promise: Promise<unknown>) {
+  rejectionHandlers.current?.forEach((handler) => handler({ reason, promise }))
 }
 
-function registerUncaughtExceptionHandlers(handlers: ErrorHandler[]) {
-  if (!uncaughtExceptionHandlers) {
-    process.on('uncaughtException', function invokeErrorHandlers(error) {
-      uncaughtExceptionHandlers.forEach((handler) => handler(error))
-    })
+function invokeErrorHandlers(error: Error) {
+  errorHandlers.current?.forEach((handler) => handler(error))
+}
+
+const rejectionHandlers = createHandlerRegistration<RejectionHandler>(
+  () => process.on('unhandledRejection', invokeRejectionHandlers),
+  () => process.off('unhandledRejection', invokeRejectionHandlers),
+)
+const errorHandlers = createHandlerRegistration<ErrorHandler>(
+  () => process.on('uncaughtException', invokeErrorHandlers),
+  () => process.off('uncaughtException', invokeErrorHandlers),
+)
+
+type HandlerUpdate<T> = { handlers?: T[]; previous?: T[] }
+
+function createHandlerRegistration<T>(attach: () => void, detach: () => void) {
+  let current: T[] | undefined
+  let attached = false
+  let syncing = false
+
+  return {
+    get current() {
+      return current
+    },
+    update({ handlers, previous }: HandlerUpdate<T>) {
+      // A removal can only replace the list it filtered.
+      if (previous && previous !== current) return
+      current = handlers
+      if (syncing) return
+
+      // Node's listener hooks can update the active list synchronously.
+      syncing = true
+      try {
+        while (attached !== Boolean(current)) {
+          if (attached) {
+            attached = false
+            detach()
+          } else {
+            attach()
+            attached = true
+          }
+        }
+      } finally {
+        syncing = false
+      }
+    },
   }
-  uncaughtExceptionHandlers = handlers
 }
 
 /**
@@ -191,11 +211,11 @@ function getDefineEventListenersCode() {
     Object.defineProperty(self, '__conditionallyUpdatesHandlerList', {
       configurable: false,
       enumerable: false,
-      value: function(eventType) {
+      value: function(eventType, previous) {
         if (eventType === 'unhandledrejection') {
-          self.__onUnhandledRejectionHandlers = self.__listeners[eventType];
+          self.__onUnhandledRejectionHandlers = { handlers: self.__listeners[eventType], previous };
         } else if (eventType === 'error') {
-          self.__onErrorHandlers = self.__listeners[eventType];
+          self.__onErrorHandlers = { handlers: self.__listeners[eventType], previous };
         }
       },
       writable: false,
@@ -214,16 +234,14 @@ function getDefineEventListenersCode() {
 
     function removeEventListener(type, handler) {
       const eventType = type.toLowerCase();
-      if (self.__listeners[eventType]) {
-        self.__listeners[eventType] = self.__listeners[eventType].filter(item => {
-          return item !== handler;
-        });
+      const handlers = self.__listeners[eventType];
+      if (!handlers || !handlers.includes(handler)) return;
 
-        if (self.__listeners[eventType].length === 0) {
-          delete self.__listeners[eventType];
-        }
+      self.__listeners[eventType] = handlers.filter(item => item !== handler);
+      if (self.__listeners[eventType].length === 0) {
+        delete self.__listeners[eventType];
       }
-      self.__conditionallyUpdatesHandlerList(eventType);
+      self.__conditionallyUpdatesHandlerList(eventType, handlers);
     }
   `
 }
