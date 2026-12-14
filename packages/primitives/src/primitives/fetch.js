@@ -12,10 +12,25 @@ import {
  * Add `duplex: 'half'` by default to all requests
  */
 function addDuplexToInit(options) {
-  return typeof options === 'undefined' ||
-    (typeof options === 'object' && options.duplex === undefined)
-    ? { ...options, duplex: 'half' }
-    : options
+  if (options === undefined) return { duplex: 'half' }
+  if (
+    options === null ||
+    (typeof options !== 'object' && typeof options !== 'function')
+  ) {
+    return options
+  }
+
+  // Let Undici read dictionary members once, with the original getter receiver.
+  // A separate target allows a default even when options.duplex is frozen.
+  return new Proxy(
+    {},
+    {
+      get(_, key) {
+        const value = options[key]
+        return key === 'duplex' && value === undefined ? 'half' : value
+      },
+    },
+  )
 }
 
 /**
