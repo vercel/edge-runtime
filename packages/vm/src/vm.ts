@@ -97,6 +97,8 @@ export interface VMContext {
   URIError: typeof URIError
   WeakMap: typeof WeakMap
   WeakSet: typeof WeakSet
-  WebAssembly: typeof WebAssembly
+  // The realm has WebAssembly, but the host context only sees it after
+  // explicit installation. Node-only type libraries may omit the namespace.
+  WebAssembly?: typeof globalThis extends { WebAssembly: infer T } ? T : unknown
   [key: string | number]: any
 }

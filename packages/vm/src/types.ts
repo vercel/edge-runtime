@@ -1,6 +1,9 @@
+import type { Request as EdgeRequest } from '@edge-runtime/primitives'
+
 export interface DispatchFetch {
   (
-    input: string,
+    // The bundled Request constructor does not accept Node's native Request.
+    input: string | URL | EdgeRequest,
     init?: RequestInit,
   ): Promise<
     Response & {
@@ -10,9 +13,9 @@ export interface DispatchFetch {
 }
 
 export interface RejectionHandler {
-  (reason?: {} | null, promise?: Promise<any>): void
+  (event: { reason: unknown; promise: Promise<unknown> }): void
 }
 
 export interface ErrorHandler {
-  (error?: {} | null): void
+  (error: unknown): void
 }

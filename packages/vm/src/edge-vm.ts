@@ -31,6 +31,8 @@ let unhandledRejectionHandlers: RejectionHandler[]
 let uncaughtExceptionHandlers: ErrorHandler[]
 
 export class EdgeVM<T extends EdgeContext = EdgeContext> extends VM<T> {
+  // Listener functions are installed after the extend hook returns.
+  declare readonly context: T & InitializedContext
   public readonly dispatchFetch: DispatchFetch
 
   constructor(options?: EdgeVMOptions<T>) {
@@ -277,7 +279,34 @@ function getDispatchFetchCode() {
   })`
 }
 
-export type EdgeContext = VMContext & {
+export type EdgeContext = VMContext & EdgeGlobals
+
+type ListenerMap = {
+  fetch: (
+    this: EdgePrimitives.FetchEvent,
+    event: EdgePrimitives.FetchEvent,
+  ) => void
+  error: ErrorHandler
+  unhandledrejection: RejectionHandler
+}
+
+type ListenerOperation = <K extends string>(
+  type: K,
+  handler: Lowercase<K> extends keyof ListenerMap
+    ? ListenerMap[Lowercase<K>]
+    : (...args: any[]) => void,
+) => void
+
+type InitializedContext = EdgeContext & {
+  self: InitializedContext
+  globalThis: InitializedContext
+  addEventListener: ListenerOperation
+  removeEventListener: ListenerOperation
+}
+
+// Keep these names separate from VMContext's index signature so the
+// primitive installation lists can only refer to explicitly typed globals.
+type EdgeGlobals = {
   self: EdgeContext
   globalThis: EdgeContext
   AbortController: typeof EdgePrimitives.AbortController
@@ -297,6 +326,7 @@ export type EdgeContext = VMContext & {
   File: typeof EdgePrimitives.File
   FormData: typeof EdgePrimitives.FormData
   Headers: typeof EdgePrimitives.Headers
+  performance: typeof EdgePrimitives.performance
   PromiseRejectionEvent: typeof EdgePrimitives.PromiseRejectionEvent
   ReadableStream: typeof EdgePrimitives.ReadableStream
   ReadableStreamBYOBReader: typeof EdgePrimitives.ReadableStreamBYOBReader
@@ -315,6 +345,7 @@ export type EdgeContext = VMContext & {
   URL: typeof EdgePrimitives.URL
   URLPattern: typeof EdgePrimitives.URLPattern
   URLSearchParams: typeof EdgePrimitives.URLSearchParams
+  WebSocket: typeof EdgePrimitives.WebSocket
   WritableStream: typeof EdgePrimitives.WritableStream
   WritableStreamDefaultWriter: typeof EdgePrimitives.WritableStreamDefaultWriter
   EdgeRuntime: string
@@ -418,8 +449,8 @@ function defineProperties(
   context: any,
   options: {
     exports: Record<string, any>
-    enumerable?: string[]
-    nonenumerable?: string[]
+    enumerable?: (keyof EdgeGlobals)[]
+    nonenumerable?: (keyof EdgeGlobals)[]
   },
 ) {
   for (const property of options.enumerable ?? []) {
