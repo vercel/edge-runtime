@@ -210,6 +210,36 @@ it('formats a non-callable toString field as data for %s', () => {
   expect(format('%s', { toString: () => 'custom' })).toBe('custom')
 })
 
+it('does not retry custom inspection after %s conversion fails', () => {
+  class Item {
+    toString = null
+  }
+
+  for (const value of [Object.create(null), { toString: null }, new Item()]) {
+    Object.assign(value, { self: value })
+    const expected = format('%O', value)
+    let reads = 0
+    Object.defineProperty(value, Symbol.for('edge-runtime.inspect.custom'), {
+      get() {
+        return ++reads === 1 ? undefined : () => 'unexpected second read'
+      },
+    })
+    expect(format('%s', value)).toBe(expected)
+    expect(reads).toBe(1)
+  }
+})
+
+it('keeps cycles and nested inspectors in the %s fallback', () => {
+  const symbol = Symbol('inspect')
+  const customFormat = createFormat({ customInspectSymbol: symbol })
+  const value = Object.create(null)
+  value.child = { [symbol]: () => 'nested' }
+  value.self = value
+  expect(customFormat('%s', value)).toBe(
+    '<ref *1> { child: nested, self: [Circular *1] }',
+  )
+})
+
 it('preserves valueOf when toString is not callable for %s', () => {
   expect(format('%s', { toString: null, valueOf: () => 42 })).toBe('42')
 })

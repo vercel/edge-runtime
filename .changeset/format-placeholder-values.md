@@ -9,3 +9,5 @@ Preserve negative zero after numeric conversion and recognize hexadecimal prefix
 Inspect non-string arguments after the format string so symbols print without throwing, bigints keep their suffix, and functions display by name. Preserve negative zero in inspected values, including floating-point arrays, and `%s`.
 
 Consume the CSS argument for `%c` without printing it so later placeholders use the correct values.
+
+Avoid reading the inspector getter again when `%s` falls back to object inspection.
