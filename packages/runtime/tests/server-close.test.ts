@@ -2,6 +2,13 @@ import { EdgeRuntime } from '../src/edge-runtime'
 import { runServer } from '../src/server'
 import fetch from 'node-fetch'
 
+test('shares shutdown across concurrent and later close calls', async () => {
+  const server = await runServer({ runtime: new EdgeRuntime() })
+  const closing = server.close()
+  await Promise.all([closing, server.close()])
+  await expect(server.close()).resolves.toBeUndefined()
+})
+
 test.each(['same request', 'another request', 'open response'])(
   'close waits for %s after an effect rejects',
   async (pending) => {
@@ -52,6 +59,8 @@ test.each(['same request', 'another request', 'open response'])(
     await closing
     expect(early).toBe(0)
     expect(rejected).toHaveBeenCalledTimes(1)
-    expect(rejected.mock.calls[0][0].message).toBe('effect failed')
+    const error = rejected.mock.calls[0][0]
+    expect(error.message).toBe('effect failed')
+    await expect(server.close()).rejects.toBe(error)
   },
 )

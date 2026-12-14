@@ -10,4 +10,4 @@ Include in-flight requests when the server waits for background work or closes. 
 
 Share one subscription per pending thenable across `waitUntil()` observers while preserving repeated primitive values in the results.
 
-Wait for remaining background tasks before reporting a failure from `waitUntil()`. Also wait for the HTTP server to finish closing before `close()` rejects.
+Wait for remaining background tasks before reporting a failure from `waitUntil()`. Also wait for the HTTP server to finish closing before `close()` rejects. Repeated calls to `close()` share the same result.

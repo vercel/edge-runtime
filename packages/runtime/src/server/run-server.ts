@@ -35,10 +35,13 @@ export async function runServer<T extends EdgeContext>(
   const server = http.createServer(handler)
   const url = await listen(server, options)
   const closeServer = promisify(server.close.bind(server))
+  let closing: Promise<void> | undefined
   return {
     url: String(url),
     close: () =>
-      waitForAll<unknown>([waitUntil(), closeServer()]).then(() => void 0),
+      (closing ??= waitForAll<unknown>([waitUntil(), closeServer()]).then(
+        () => void 0,
+      )),
     waitUntil,
   }
 }
