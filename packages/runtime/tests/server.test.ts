@@ -3,10 +3,12 @@ import { runServer } from '../src/server'
 import fetch from 'node-fetch'
 import type { Readable } from 'stream'
 
-let server: Awaited<ReturnType<typeof runServer>>
+let server: Awaited<ReturnType<typeof runServer>> | undefined
 
 afterEach(() => {
-  server.close()
+  const current = server
+  server = undefined
+  return current?.close()
 })
 
 function sleep(ms: number) {
@@ -21,27 +23,36 @@ test('starts an http server', async () => {
     });
   `)
 
-  server = await runServer({ runtime, host: '127.0.0.1', port: 3000 })
-  expect(server.url).toEqual('http://127.0.0.1:3000/')
+  const host = '127.0.0.1'
+  server = await runServer({ runtime, host, port: 0 })
+  const port = Number(new URL(server.url).port)
+  expect(port).toBeGreaterThan(0)
+  expect(server.url).toEqual(`http://${host}:${port}/`)
+  expect((await fetch(server.url)).status).toBe(200)
+
+  // Keep explicit port coverage without relying on a free well-known port.
+  await expect(runServer({ runtime, host, port })).rejects.toMatchObject({
+    code: 'EADDRINUSE',
+  })
 })
 
 test('run fetch events through http', async () => {
   const runtime = new EdgeRuntime()
   runtime.evaluate(`
     addEventListener('fetch', event => {
-      const { searchParams } = new URL(event.request.url)
-      const url = searchParams.get('url')
-      return event.respondWith(fetch(url))
+      const url = new URL(event.request.url)
+      if (url.pathname === '/ping') {
+        return event.respondWith(new Response('pong'))
+      }
+      return event.respondWith(fetch(new URL('/ping', url)))
     })
   `)
 
   server = await runServer({ runtime })
-  const url = new URL(server.url)
-  url.searchParams.set('url', 'https://edge-ping.vercel.app')
-  const response = await fetch(String(url))
+  const response = await fetch(server.url)
 
-  expect(response).toBeTruthy()
   expect(response.statusText).toEqual('OK')
+  expect(await response.text()).toBe('pong')
 })
 
 test('works with cookies header', async () => {
@@ -56,9 +67,7 @@ test('works with cookies header', async () => {
   `)
 
   server = await runServer({ runtime })
-  const url = new URL(server.url)
-  url.searchParams.set('url', 'https://edge-ping.vercel.app')
-  const response = await fetch(String(url))
+  const response = await fetch(server.url)
 
   const cookies = response.headers.get('set-cookie')
   expect(cookies).toEqual('foo=chocochip, bar=chocochip')

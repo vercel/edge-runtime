@@ -1,3 +1,5 @@
+import { fetchHtml } from './fetch-html'
+
 describe('body', () => {
   test('throws when the body was directly consumed', async () => {
     expect.assertions(9)
@@ -141,38 +143,41 @@ describe('body', () => {
     expect(value).toEqual(encoder.encode('Hello world!').buffer)
   })
 
-  test('should pend stream data before getReader is called', async () => {
-    let startPulling = false
-    const encoder = new TextEncoder()
-    const decoder = new TextDecoder()
+  test.each([
+    { highWaterMark: undefined, initialPulls: 1 },
+    { highWaterMark: 0, initialPulls: 0 },
+  ])(
+    'pulls according to demand with highWaterMark=$highWaterMark',
+    async ({ highWaterMark, initialPulls }) => {
+      const encoder = new TextEncoder()
+      const decoder = new TextDecoder()
+      const chunks = ['hello', 'world']
+      let pulls = 0
+      const readable = new ReadableStream<Uint8Array>(
+        {
+          pull(controller) {
+            controller.enqueue(encoder.encode(chunks[pulls++]))
+            if (pulls === chunks.length) controller.close()
+          },
+        },
+        { highWaterMark },
+      )
 
-    const readable = new ReadableStream({
-      start(controller) {
-        // delay streaming enqueue to trigger pulling
-        setTimeout(() => {
-          controller.enqueue(encoder.encode('hello'))
-          controller.enqueue(encoder.encode('world'))
-        }, 500)
-      },
-      pull() {
-        startPulling = true
-      },
-    })
+      // Let the stream start. The default queue can fill before a reader exists.
+      await Promise.resolve()
+      expect(pulls).toBe(initialPulls)
+      const reader = readable.getReader()
+      await Promise.resolve()
+      expect(pulls).toBe(initialPulls)
 
-    expect(startPulling).toBe(false)
-    const reader = readable.getReader()
-
-    // Delay timer to trigger pulling
-    await new Promise((resolve) => setTimeout(resolve, 500))
-    // pulling should start after getReader is called
-    expect(startPulling).toBe(true)
-
-    let result = await reader.read()
-
-    expect(decoder.decode(result.value)).toBe('hello')
-    result = await reader.read()
-    expect(decoder.decode(result.value)).toBe('world')
-  })
+      for (const chunk of chunks) {
+        expect(decoder.decode((await reader.read()).value)).toBe(chunk)
+      }
+      expect((await reader.read()).done).toBe(true)
+      expect(pulls).toBe(chunks.length)
+      reader.releaseLock()
+    },
+  )
 
   test('allows to read a URLSearchParams body as FormData', async () => {
     const params = new URLSearchParams('q=URLUtils.searchParams&topic=api')
@@ -205,7 +210,7 @@ describe('body', () => {
   })
 
   test('streams Uint8Array that can be decoded into a string', async () => {
-    const response = await fetch('https://example.vercel.sh')
+    const response = await fetchHtml()
     const reader = response.body!.getReader()
     let value: string = ''
     const decoder = new TextDecoder()

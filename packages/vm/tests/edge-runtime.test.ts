@@ -1,4 +1,15 @@
+import { createServer } from 'http'
+import listen from 'test-listen'
 import type { EdgeVM as IEdgeRuntime } from '../src/edge-vm'
+
+async function withOrigin(run: (url: string) => Promise<void>, body = 'pong') {
+  const origin = createServer((_, res) => res.end(body))
+  try {
+    await run(await listen(origin))
+  } finally {
+    origin.close()
+  }
+}
 
 const handlerByEvent = new Map<string | symbol, Function>()
 
@@ -166,31 +177,35 @@ describe('General behaviour', () => {
   })
 
   it('allows to override predefined primitives', async () => {
-    const edgeVM = new EdgeVM({
-      extend: (context) => {
-        const rawFetch = context.fetch.bind(context.fetch) as typeof fetch
-        context.fetch = async (input: RequestInfo | URL, init?: RequestInit) =>
-          rawFetch(
-            typeof input === 'string' && !input.startsWith('https://')
-              ? `https://${input}`
-              : String(input),
-            init,
-          )
+    await withOrigin(async (origin) => {
+      const edgeVM = new EdgeVM({
+        extend: (context) => {
+          const rawFetch = context.fetch.bind(context.fetch) as typeof fetch
+          context.fetch = async (
+            input: RequestInfo | URL,
+            init?: RequestInit,
+          ) =>
+            rawFetch(
+              typeof input === 'string'
+                ? new URL(input, origin).href
+                : String(input),
+              init,
+            )
 
-        return context
-      },
-    })
+          return context
+        },
+      })
 
-    const promises = await Promise.all([
-      edgeVM.evaluate<Promise<Response>>("fetch('edge-ping.vercel.app')"),
-      edgeVM.evaluate<Promise<Response>>(
-        "globalThis.fetch('edge-ping.vercel.app')",
-      ),
-    ])
+      const responses = await Promise.all([
+        edgeVM.evaluate<Promise<Response>>("fetch('/ping')"),
+        edgeVM.evaluate<Promise<Response>>("globalThis.fetch('/ping')"),
+      ])
 
-    promises.forEach(({ url, status }) => {
-      expect(url).toEqual('https://edge-ping.vercel.app/')
-      expect(status).toEqual(200)
+      for (const response of responses) {
+        expect(response.url).toEqual(new URL('/ping', origin).href)
+        expect(response.status).toEqual(200)
+        expect(await response.text()).toBe('pong')
+      }
     })
   })
 })
@@ -198,10 +213,12 @@ describe('General behaviour', () => {
 describe('Behaviour of some pre-defined APIs', () => {
   describe('`fetch`', () => {
     it('works when parsing a response as text', async () => {
-      const html = await new EdgeVM().evaluate(
-        `fetch('https://example.vercel.sh').then(res => res.text())`,
-      )
-      expect(html.startsWith('<!doctype html>')).toBe(true)
+      await withOrigin(async (origin) => {
+        const html = await new EdgeVM().evaluate(
+          `fetch('${origin}').then(res => res.text())`,
+        )
+        expect(html).toBe('<!doctype html><title>Edge</title>')
+      }, '<!doctype html><title>Edge</title>')
     })
 
     it('works when using the `Headers` global primitive', async () => {
@@ -231,16 +248,16 @@ describe('Behaviour of some pre-defined APIs', () => {
     })
 
     it('allows to run within the VM reading outside of it', async () => {
-      const edgeVM = new EdgeVM()
-      const promise = edgeVM.evaluate<Promise<Response>>(
-        "fetch('https://edge-ping.vercel.app')",
-      )
+      await withOrigin(async (origin) => {
+        const edgeVM = new EdgeVM()
+        const promise = edgeVM.evaluate<Promise<Response>>(`fetch('${origin}')`)
 
-      expect(promise).toBeTruthy()
-      const { url, status } = await promise
-
-      expect(url).toEqual('https://edge-ping.vercel.app/')
-      expect(status).toEqual(200)
+        expect(promise).toBeTruthy()
+        const response = await promise
+        expect(response.url).toEqual(new URL(origin).href)
+        expect(response.status).toEqual(200)
+        expect(await response.text()).toBe('pong')
+      })
     })
   })
 
@@ -547,21 +564,20 @@ describe('Event handlers', () => {
     const runtime = new EdgeVM()
     runtime.evaluate(`
       addEventListener('fetch', event => {
-        const { searchParams } = new URL(event.request.url)
-        const url = searchParams.get('url') || 'https://edge-ping.vercel.app'
-        return event.respondWith(fetch(url))
+        return event.respondWith(fetch(event.request.url))
       })
     `)
 
     expect(runtime.dispatchFetch).toBeTruthy()
 
-    const r1 = await runtime.dispatchFetch('https://edge-ping.vercel.app')
-    expect(r1).toBeInstanceOf(runtime.context.Response)
-    expect(r1.statusText).toEqual('OK')
-
-    const r2 = await runtime.dispatchFetch('https://edge-ping.vercel.app')
-    expect(r2).toBeInstanceOf(runtime.context.Response)
-    expect(r2.statusText).toEqual('OK')
+    await withOrigin(async (origin) => {
+      for (let i = 0; i < 2; i++) {
+        const response = await runtime.dispatchFetch(origin)
+        expect(response).toBeInstanceOf(runtime.context.Response)
+        expect(response.statusText).toEqual('OK')
+        expect(await response.text()).toBe('pong')
+      }
+    })
   })
 
   it('allows to add a `fetch` event handler and get an error response when not responding', async () => {

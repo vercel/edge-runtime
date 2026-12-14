@@ -1,3 +1,4 @@
+import { fetchHtml } from './fetch-html'
 import { guard, isEdgeRuntime } from './test-if'
 
 describe('Response', () => {
@@ -23,7 +24,7 @@ describe('Response', () => {
   })
 
   test('reads response body as buffer', async () => {
-    const response = await fetch('https://example.vercel.sh')
+    const response = await fetchHtml()
     const arrayBuffer = await response.arrayBuffer()
     const text = new TextDecoder().decode(arrayBuffer)
     expect(text).toMatch(/^<!doctype html>/i)
