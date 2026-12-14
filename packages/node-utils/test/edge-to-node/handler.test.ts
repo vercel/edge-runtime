@@ -1,4 +1,5 @@
 import type { TestServer } from '../test-utils/run-test-server'
+import { runInNewContext } from 'node:vm'
 import { buildToNodeHandler } from '../../src/edge-to-node/handler'
 import { runTestServer } from '../test-utils/run-test-server'
 import { serializeResponse } from '../test-utils/serialize-response'
@@ -85,6 +86,35 @@ it('returns a text response', async () => {
     text: 'OK',
   })
 })
+
+it('handles an async response from another realm', async () => {
+  const handler = runInNewContext(
+    `async () => new Response('created', { status: 201 })`,
+    { Response: Edge.Response },
+  )
+  server = await runTestServer({ handler: transformToNode(handler) })
+
+  const response = await server.fetch('/')
+  expect(response.status).toBe(201)
+  expect(await response.text()).toBe('created')
+})
+
+it.each(['local', 'foreign'])(
+  'returns a %s handler rejection to the server',
+  async (realm) => {
+    const handler =
+      realm === 'local'
+        ? async () => {
+            throw new Error('handler failed')
+          }
+        : runInNewContext(`async () => { throw new Error('handler failed') }`)
+    server = await runTestServer({ handler: transformToNode(handler) })
+
+    const response = await server.fetch('/')
+    expect(response.status).toBe(500)
+    expect(await response.text()).toBe('Error: handler failed')
+  },
+)
 
 it('returns a json response', async () => {
   const json = { works: 'just right' }

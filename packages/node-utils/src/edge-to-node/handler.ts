@@ -1,3 +1,4 @@
+import { isPromise } from 'node:util/types'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type {
   WebHandler,
@@ -23,8 +24,8 @@ export function buildToNodeHandler(
     ) => {
       const request = toRequest(incomingMessage, options)
       const maybePromise = webHandler(request, toFetchEvent(request))
-      if (maybePromise instanceof Promise) {
-        maybePromise.then((response) =>
+      if (isPromise(maybePromise)) {
+        return maybePromise.then((response) =>
           toServerResponse(response, serverResponse),
         )
       } else {
