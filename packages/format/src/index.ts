@@ -29,7 +29,6 @@ interface Context {
   seen: unknown[]
   showHidden?: boolean
   depth?: number | null | undefined
-  customInspectSymbol: symbol
 }
 
 interface FormatterOptions {
@@ -51,73 +50,96 @@ export function createFormat(opts: FormatterOptions = {}) {
 
   const { formatError, customInspectSymbol } = opts
 
+  function inspectCustom(
+    value: unknown,
+    ctx?: Context,
+    recurseTimes: number | null | undefined = defaultDepth,
+  ) {
+    if (
+      value === null ||
+      !kind(value, 'object') ||
+      !(customInspectSymbol in value)
+    )
+      return
+    const hook = value[customInspectSymbol]
+    if (kind(hook, 'function')) {
+      const result = Reflect.apply(hook, value, [{ format }])
+      // Returning the receiver requests ordinary inspection, even for %s.
+      if (result === value) return null
+      if (kind(result, 'string')) return result
+
+      // A replacement occupies the same depth and can refer back to its owner.
+      ctx ??= { seen: [] }
+      ctx.seen.push(value)
+      const output = formatValue(ctx, result, recurseTimes)
+      ctx.seen.pop()
+      return withReference(ctx, value, output)
+    }
+  }
+
   function format(...args: unknown[]): string {
     const [firstArg] = args
 
     if (!kind(firstArg, 'string')) {
-      if (hasCustomSymbol(firstArg, customInspectSymbol)) {
-        return format(firstArg[customInspectSymbol]({ format }))
-      } else {
-        return args
-          .map((item) => inspect(item, { customInspectSymbol }))
-          .join(' ')
-      }
+      return args.map((item) => inspect(item)).join(' ')
     }
 
     let index = 1
-    let str = String(firstArg).replace(/%[sjdOoif%]/g, (token) => {
+    let str = String(firstArg).replace(/%[csjdOoif%]/g, (token) => {
       if (token === '%%') return '%'
       if (index >= args.length) return token
       switch (token) {
         case '%s': {
           const arg = args[index++]
-          if (hasCustomSymbol(arg, customInspectSymbol)) {
-            return format(arg[customInspectSymbol]({ format }))
-          } else if (isDate(arg) || isError(arg) || kind(arg, 'bigint')) {
+          const custom = inspectCustom(arg)
+          if (custom != null) return custom
+          if (custom === null || isDate(arg) || isError(arg)) {
+            return formatRaw({ seen: [] }, arg, defaultDepth)
+          } else if (kind(arg, 'bigint')) {
             return format(arg)
-          } else {
-            return String(arg)
           }
+          if (kind(arg, 'number')) return formatNumber(arg)
+          if (!kind(arg, 'object') || arg === null) return String(arg)
+          // The inspector was already checked before attempting string conversion.
+          return (
+            tryStringConversion(arg) ??
+            formatRaw({ seen: [] }, arg, defaultDepth)
+          )
         }
+        case '%c':
+          // Plain text consoles consume the CSS argument without applying it.
+          index++
+          return ''
         case '%j':
           return safeStringify(args[index++])
-        case '%d': {
+        case '%d':
+        case '%i':
+        case '%f': {
           const arg = args[index++]
-          if (kind(arg, 'bigint')) {
-            return format(arg)
-          } else {
-            return String(Number(arg))
-          }
+          if (kind(arg, 'symbol')) return 'NaN'
+          if (token !== '%f' && kind(arg, 'bigint')) return format(arg)
+          const number =
+            token === '%d'
+              ? Number(arg)
+              : token === '%i'
+                ? parseInt(arg as string)
+                : parseFloat(arg as string)
+          return formatNumber(number)
         }
         case '%O':
-          return inspect(args[index++], { customInspectSymbol })
+          return inspect(args[index++])
         case '%o':
           return inspect(args[index++], {
-            customInspectSymbol,
             showHidden: true,
             depth: 4,
           })
-        case '%i': {
-          const arg = args[index++]
-          if (kind(arg, 'bigint')) {
-            return format(arg)
-          } else {
-            return String(parseInt(arg as any, 10))
-          }
-        }
-        case '%f':
-          return String(parseFloat(args[index++] as any))
         default:
           return token
       }
     })
 
     for (let arg = args[index]; index < args.length; arg = args[++index]) {
-      if (arg === null || !kind(arg, 'object')) {
-        str += ' ' + arg
-      } else {
-        str += ' ' + inspect(arg)
-      }
+      str += ' ' + (kind(arg, 'string') ? arg : inspect(arg))
     }
 
     return str
@@ -128,10 +150,6 @@ export function createFormat(opts: FormatterOptions = {}) {
     value: unknown,
     recurseTimes: number | null | undefined,
   ): string {
-    if (hasCustomSymbol(value, customInspectSymbol)) {
-      return format(value[customInspectSymbol]({ format }))
-    }
-
     const formattedPrimitive = formatPrimitive(value)
     if (formattedPrimitive !== undefined) {
       return formattedPrimitive
@@ -154,7 +172,10 @@ export function createFormat(opts: FormatterOptions = {}) {
       return `[Circular *${index}]`
     }
 
-    return formatRaw(ctx, value, recurseTimes)
+    return (
+      inspectCustom(value, ctx, recurseTimes) ??
+      formatRaw(ctx, value, recurseTimes)
+    )
   }
 
   function formatRaw(
@@ -258,12 +279,6 @@ export function createFormat(opts: FormatterOptions = {}) {
       } else if (isError(value)) {
         base = formatError(value)
         keys = keys.filter((x) => x !== 'name')
-      } else if (hasCustomSymbol(value, ctx.customInspectSymbol)) {
-        base = format(value[ctx.customInspectSymbol]({ format }))
-        if (keys.length === 0) {
-          return base
-        }
-        base = ' ' + base
       } else {
         braces[0] = `${getPrefix(constructor)}{`
       }
@@ -292,24 +307,21 @@ export function createFormat(opts: FormatterOptions = {}) {
       )
     }
 
-    if (ctx.circular !== undefined) {
-      const index = ctx.circular.get(value)
-      if (index !== undefined) {
-        const reference = `<ref *${index}>`
-        // Add reference always to the very beginning of the output.
-        base = base === '' ? reference : `${reference} ${base}`
-      }
-    }
     ctx.seen.pop()
-
-    return reduceToSingleString(output, base, braces)
+    return reduceToSingleString(output, withReference(ctx, value, base), braces)
   }
 
-  function inspect(
-    value: unknown,
-    opts?: InspectOptions & { customInspectSymbol: symbol },
-  ) {
-    opts = Object.assign({ seen: [], depth: 2 }, opts)
+  function withReference(ctx: Context, value: unknown, text: string) {
+    const index = ctx.circular?.get(value)
+    if (index === undefined) return text
+    const reference = `<ref *${index}>`
+    return text === '' ? reference : `${reference} ${text}`
+  }
+
+  const defaultDepth = 2
+
+  function inspect(value: unknown, opts?: InspectOptions) {
+    opts = Object.assign({ seen: [], depth: defaultDepth }, opts)
     return formatValue(opts as Context, value, opts.depth)
   }
 
@@ -388,10 +400,8 @@ export function createFormat(opts: FormatterOptions = {}) {
   ) {
     const output = new Array(length)
     for (let i = 0; i < length; ++i) {
-      output[i] =
-        value.length > 0 && kind(value[0], 'number')
-          ? String(value[i])
-          : formatBigInt(value[i] as any as bigint)
+      const item = value[i]
+      output[i] = kind(item, 'bigint') ? formatBigInt(item) : formatNumber(item)
     }
     if (ctx.showHidden) {
       // .buffer goes last, it's not a primitive like the others.
@@ -443,7 +453,31 @@ export function createFormat(opts: FormatterOptions = {}) {
   return format
 }
 
+function formatNumber(value: number) {
+  return Object.is(value, -0) ? '-0' : String(value)
+}
+
 const formatBigInt = (bigint: bigint) => `${bigint}n`
+
+// Read conversion hooks once, in string-hint order. Catching TypeError from
+// String(value) would also swallow errors thrown by the hooks themselves.
+function tryStringConversion(value: Record<PropertyKey, unknown>) {
+  for (const key of [Symbol.toPrimitive, 'toString', 'valueOf']) {
+    const method = value[key]
+    const exotic = key === Symbol.toPrimitive
+    if (method == null) continue
+    if (kind(method, 'function')) {
+      const result = Reflect.apply(method, value, exotic ? ['string'] : [])
+      if (
+        result === null ||
+        (typeof result !== 'object' && typeof result !== 'function')
+      ) {
+        return `${result}`
+      }
+    }
+    if (exotic) throw new TypeError('Cannot convert object to primitive value')
+  }
+}
 
 function formatPrimitive(value: unknown) {
   if (value === null) return 'null'
@@ -455,24 +489,9 @@ function formatPrimitive(value: unknown) {
       .replace(/\\"/g, '"')}'`
   }
   if (kind(value, 'boolean')) return '' + value
-  if (kind(value, 'number')) return '' + value
+  if (kind(value, 'number')) return formatNumber(value)
   if (kind(value, 'bigint')) return formatBigInt(value)
   if (kind(value, 'symbol')) return value.toString()
-}
-
-function hasCustomSymbol<CustomSymbol extends symbol>(
-  value: unknown,
-  customInspectSymbol: CustomSymbol,
-): value is Record<
-  CustomSymbol,
-  (options: { format: (...args: unknown[]) => string }) => unknown
-> {
-  return (
-    value !== null &&
-    kind(value, 'object') &&
-    customInspectSymbol in value &&
-    kind(value[customInspectSymbol], 'function')
-  )
 }
 
 function isRegExp(value: unknown): value is RegExp {

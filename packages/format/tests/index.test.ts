@@ -182,6 +182,119 @@ it('first argument', () => {
   }
 })
 
+it('consumes console styles without shifting later placeholders', () => {
+  expect(format('%c%s%c %d', 'color:red', 'ready', '', 42)).toBe('ready 42')
+  expect(format('%c', Symbol('style'))).toBe('')
+  expect(format('%%c %c%s', 'color:red', 'ok', 'extra')).toBe('%c ok extra')
+  expect(format('%s%c', 'ready')).toBe('ready%c')
+})
+
+it('consumes one symbol per numeric placeholder', () => {
+  const value = Symbol('id')
+  expect(format('%d %i %f %s', value, value, value, 'done')).toBe(
+    'NaN NaN NaN done',
+  )
+})
+
+it('formats objects without a prototype for %s', () => {
+  const value = Object.create(null)
+  expect(format('%s', value)).toBe('[Object: null prototype] {}')
+  value[Symbol.toPrimitive] = () => 'custom'
+  expect(format('%s', value)).toBe('custom')
+})
+
+it('formats a non-callable toString field as data for %s', () => {
+  const value = { toString: 'label' }
+  expect(format('%s', value)).toBe("{ toString: 'label' }")
+  expect(format('%s', { toString: null })).toBe('{ toString: null }')
+  expect(format('%s', { toString: () => 'custom' })).toBe('custom')
+})
+
+it('does not retry custom inspection after %s conversion fails', () => {
+  class Item {
+    toString = null
+  }
+
+  for (const value of [Object.create(null), { toString: null }, new Item()]) {
+    Object.assign(value, { self: value })
+    const expected = format('%O', value)
+    let reads = 0
+    Object.defineProperty(value, Symbol.for('edge-runtime.inspect.custom'), {
+      get() {
+        return ++reads === 1 ? undefined : () => 'unexpected second read'
+      },
+    })
+    expect(format('%s', value)).toBe(expected)
+    expect(reads).toBe(1)
+  }
+})
+
+it('keeps cycles and nested inspectors in the %s fallback', () => {
+  const symbol = Symbol('inspect')
+  const customFormat = createFormat({ customInspectSymbol: symbol })
+  const value = Object.create(null)
+  value.child = { [symbol]: () => 'nested' }
+  value.self = value
+  expect(customFormat('%s', value)).toBe(
+    '<ref *1> { child: nested, self: [Circular *1] }',
+  )
+})
+
+it('preserves valueOf when toString is not callable for %s', () => {
+  expect(format('%s', { toString: null, valueOf: () => 42 })).toBe('42')
+})
+
+it('reads a custom toString getter once for %s', () => {
+  let reads = 0
+  const value = {
+    get toString() {
+      reads++
+      return () => 'custom'
+    },
+  }
+  expect(format('%s', value)).toBe('custom')
+  expect(reads).toBe(1)
+})
+
+it('reads a non-callable toString getter once for %s', () => {
+  let reads = 0
+  const value = {
+    get toString() {
+      reads++
+      return null
+    },
+  }
+  expect(format('%s', value)).toBe(format(value))
+  expect(reads).toBe(1)
+})
+
+it('uses a proxy-provided conversion with the string hint for %s', () => {
+  const value = new Proxy(
+    {},
+    {
+      get(target, key) {
+        if (key === Symbol.toPrimitive) return (hint: string) => hint
+        return Reflect.get(target, key)
+      },
+    },
+  )
+  expect(format('%s', value)).toBe('string')
+})
+
+it('propagates errors from custom string conversions for %s', () => {
+  const error = new TypeError('custom conversion failed')
+  const fail = () => {
+    throw error
+  }
+  expect(() => format('%s', { toString: fail })).toThrow(error)
+  expect(() => format('%s', { toString: null, valueOf: fail })).toThrow(error)
+  expect(() => format('%s', { [Symbol.toPrimitive]: fail })).toThrow(error)
+  expect(() => format('%s', { [Symbol.toPrimitive]: 42 })).toThrow(TypeError)
+  expect(() => format('%s', { [Symbol.toPrimitive]: () => ({}) })).toThrow(
+    TypeError,
+  )
+})
+
 it('string (%s)', () => {
   expect(format('%s')).toBe('%s')
   expect(format('foo')).toBe('foo')
@@ -288,12 +401,42 @@ it('object (%o)', () => {
   expect(format('%O', new Date(123))).toBe('1970-01-01T00:00:00.123Z')
 })
 
+it('inspects values left after formatting the string', () => {
+  const id = Symbol('id')
+  expect(format('value', id)).toBe('value Symbol(id)')
+  expect(format('%s:', 'value', id, 42n, -0, 'done')).toBe(
+    'value: Symbol(id) 42n -0 done',
+  )
+  expect(format('callback', function ready() {})).toBe(
+    'callback [Function: ready]',
+  )
+})
+
+it('preserves signed zero in floating-point arrays', () => {
+  for (const ArrayType of [Float32Array, Float64Array]) {
+    const values = new ArrayType([0, -0])
+    expect(format('%O', values)).toBe(`${ArrayType.name}(2) [ 0, -0 ]`)
+    expect(format('%o', values)).toContain('  0,\n  -0,')
+  }
+})
+
+it('preserves the sign of zero after numeric conversion', () => {
+  expect(format(-0)).toBe('-0')
+  expect(format('%s %o %O', -0, -0, -0)).toBe('-0 -0 -0')
+  expect(format('%d', -0)).toBe('-0')
+  expect(format('%i', '-0.5')).toBe('-0')
+  expect(format('%f', '-0.0')).toBe('-0')
+  expect(format('%i %f', -0, -0)).toBe('0 0')
+})
+
 it('integer (%i)', () => {
   expect(format('%i')).toBe('%i')
   expect(format('%i', 1000)).toBe('1000')
   expect(format('%i', 10.9)).toBe('10')
   expect(format('%i', BigInt(9007199254740991))).toBe('9007199254740991n')
   expect(format('%i', '1,000.9')).toBe('1')
+  expect(format('%i', '0xff')).toBe('255')
+  expect(format('%i', ' -0X10px')).toBe('-16')
   expect(format('%i', '011')).toBe('11')
   expect(format('%i', '10c')).toBe('10')
   expect(format('%i', '$10')).toBe('NaN')
