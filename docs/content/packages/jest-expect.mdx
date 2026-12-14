@@ -45,10 +45,12 @@ expect(response).not.toHaveStatus(201)
 This async matcher compares the parsed request or response body with the expected JSON value. It accepts the `application/json` media type regardless of case, including parameters such as `charset=utf-8`.
 
 ```js
-const response = Response.json({ hello: 'world' })
+test('checks the JSON response', async () => {
+  const response = Response.json({ hello: 'world' })
 
-await expect(response).toHaveJSONBody({ hello: 'world' })
-await expect(response).not.toHaveJSONBody({ foo: 'baz' })
+  await expect(response).toHaveJSONBody({ hello: 'world' })
+  await expect(response).not.toHaveJSONBody({ foo: 'baz' })
+})
 ```
 
 #### .toHaveTextBody
@@ -58,13 +60,15 @@ This async matcher compares the request or response body with the expected text.
 If you set `injectGlobals: false`, import `expect` and `test` from `@jest/globals` in your tests. The same setup registers all three matchers for imported `expect`.
 
 ```js
-const request = new Request('http://example.com', {
-  method: 'POST',
-  body: 'Hello World',
-})
+test('checks the request text', async () => {
+  const request = new Request('https://example.org/', {
+    method: 'POST',
+    body: 'Hello World',
+  })
 
-await expect(request).toHaveTextBody('Hello World')
-await expect(request).not.toHaveTextBody('foo bar')
+  await expect(request).toHaveTextBody('Hello World')
+  await expect(request).not.toHaveTextBody('foo bar')
+})
 ```
 
 ### Nested assertions
@@ -72,10 +76,12 @@ await expect(request).not.toHaveTextBody('foo bar')
 Jest checks nested matchers synchronously. You can use `expect.toHaveStatus` inside `expect.objectContaining`. Read the body in a separate awaited assertion.
 
 ```js
-const result = { response: Response.json({ ok: true }) }
+test('checks a nested response', async () => {
+  const result = { response: Response.json({ ok: true }) }
 
-expect(result).toEqual(
-  expect.objectContaining({ response: expect.toHaveStatus(200) }),
-)
-await expect(result.response).toHaveJSONBody({ ok: true })
+  expect(result).toEqual(
+    expect.objectContaining({ response: expect.toHaveStatus(200) }),
+  )
+  await expect(result.response).toHaveJSONBody({ ok: true })
+})
 ```
