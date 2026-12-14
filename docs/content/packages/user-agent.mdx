@@ -1,5 +1,3 @@
-import { Callout } from 'nextra-theme-docs'
-
 # Edge Runtime User Agent
 
 The **@edge-runtime/user-agent** package gives some utilities on top of [ua-parser-js](https://faisalman.github.io/ua-parser-js/).
@@ -14,16 +12,14 @@ This package includes built-in TypeScript support.
 
 ## Usage
 
-Just call the exported `.userAgentFromString` method for getting the parsed data from an [User-Agent](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/User-Agent) HTTP header:
+Pass the [User-Agent](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/User-Agent) header to `userAgentFromString`. A missing or empty header returns an empty `ua` string and `isBot: false`.
 
-```js
+```ts
 import { userAgentFromString } from '@edge-runtime/user-agent'
 
 export default (request: Request) => {
-  const userAgent = request.headers.get('user-agent')
-  userAgentFromString(userAgent)
-
-  return Response.json(userAgent(request))
+  const header = request.headers.get('user-agent')
+  return Response.json(userAgentFromString(header))
   // => {
   //   browser: {
   //     major: '83',
@@ -45,7 +41,7 @@ export default (request: Request) => {
 }
 ```
 
-or alternatively, you can call `.userAgent` and pass the `Request` instance:
+You can also pass the `Request` directly to `userAgent`.
 
 ```ts
 import { userAgent } from '@edge-runtime/user-agent'
