@@ -198,8 +198,31 @@ it.each(['before piping', 'after the first chunk'])(
       await reader.cancel()
     }
     await cancelled
+    // Cancellation runs before pipeTo finishes releasing the reader.
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    expect(body.locked).toBe(false)
   },
 )
+
+it('terminates the response when the body fails after a chunk', async () => {
+  let fail!: () => void
+  const body = new Edge.ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array([42]))
+      fail = () => controller.error(new Error('stream failed'))
+    },
+  })
+  server = await runTestServer({
+    handler: transformToNode(() => new Edge.Response(body)),
+  })
+
+  const response = await server.fetch('/')
+  const reader = response.body!.getReader()
+  expect((await reader.read()).value).toEqual(new Uint8Array([42]))
+  fail()
+  await expect(reader.read()).rejects.toThrow()
+  expect(body.locked).toBe(false)
+})
 
 it('returns a stream body', async () => {
   const encoder = new Edge.TextEncoder()

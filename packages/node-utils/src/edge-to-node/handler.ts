@@ -8,7 +8,6 @@ import type {
 import { buildToFetchEvent } from '../node-to-edge/fetch-event'
 import { buildToRequest } from '../node-to-edge/request'
 import { mergeIntoServerResponse, toOutgoingHeaders } from './headers'
-import { toToReadable } from './stream'
 
 export function buildToNodeHandler(
   dependencies: BuildDependencies,
@@ -58,8 +57,23 @@ function toServerResponse(
     serverResponse.end()
     return
   }
-  const source = toToReadable(webResponse.body)
-  // pipe() unpipes a closed destination but leaves the Web reader running.
-  serverResponse.once('close', () => source.destroy())
-  source.pipe(serverResponse)
+  const destination = new WritableStream<Uint8Array>({
+    start(controller) {
+      serverResponse.once('close', () => controller.error())
+    },
+    write(chunk) {
+      // Older Node versions count chunks instead of bytes in Writable.toWeb.
+      return new Promise<void>((resolve, reject) => {
+        serverResponse.write(chunk, (error) =>
+          error ? reject(error) : resolve(),
+        )
+      })
+    },
+    close() {
+      serverResponse.end()
+    },
+  })
+  webResponse.body.pipeTo(destination).catch((error) => {
+    if (!serverResponse.destroyed) serverResponse.destroy(error)
+  })
 }
