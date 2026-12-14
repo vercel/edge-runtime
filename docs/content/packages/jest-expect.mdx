@@ -32,18 +32,19 @@ To include the TypeScript types, add the following in your `tsconfig.json` file:
 
 Use a number to match an exact response status code or a label to match a range. The labels are `Informational` (1xx), `Successful` (2xx), `Redirection` (3xx), `Client Error` (4xx), and `Server Error` (5xx).
 
+A network error belongs to no HTTP status range. Check its status directly with `expect(Response.error()).toHaveStatus(0)`.
+
 ```js
-const response = new Response('OK')
+test('checks response codes and ranges', () => {
+  const response = new Response('OK')
 
-expect(response).toHaveStatus(200)
-expect(response).toHaveStatus('Successful')
-expect(response).not.toHaveStatus(201)
+  expect(response).toHaveStatus(200)
+  expect(response).toHaveStatus('Successful')
+  expect(response).not.toHaveStatus(201)
 
-const failure = new Response('Internal Server Error', { status: 500 })
-expect(failure).toHaveStatus('Server Error')
-
-// A network error has status zero and belongs to no HTTP status range.
-expect(Response.error()).toHaveStatus(0)
+  const failure = new Response('Internal Server Error', { status: 500 })
+  expect(failure).toHaveStatus('Server Error')
+})
 ```
 
 #### .toHaveJSONBody
