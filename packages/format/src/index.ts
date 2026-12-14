@@ -94,10 +94,10 @@ export function createFormat(opts: FormatterOptions = {}) {
         case '%s': {
           const arg = args[index++]
           const custom = inspectCustom(arg)
-          if (custom === null) return formatRaw({ seen: [] }, arg, defaultDepth)
-          if (custom !== undefined) {
-            return custom
-          } else if (isDate(arg) || isError(arg) || kind(arg, 'bigint')) {
+          if (custom != null) return custom
+          if (custom === null || isDate(arg) || isError(arg)) {
+            return formatRaw({ seen: [] }, arg, defaultDepth)
+          } else if (kind(arg, 'bigint')) {
             return format(arg)
           } else {
             return String(arg)

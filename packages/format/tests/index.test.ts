@@ -340,6 +340,21 @@ it('reads a custom inspector once per argument and preserves its receiver', () =
   expect(reads).toBe(6)
 })
 
+it.each([new Date(0), new Error('example')])(
+  'reads a missing %s inspector only once',
+  (value) => {
+    const expected = format(value)
+    let reads = 0
+    Object.defineProperty(value, Symbol.for('edge-runtime.inspect.custom'), {
+      get() {
+        return ++reads === 1 ? undefined : () => 'unexpected second read'
+      },
+    })
+    expect(format('%s', value)).toBe(expected)
+    expect(reads).toBe(1)
+  },
+)
+
 it('keeps ordinary formatting when an inspector returns its receiver', () => {
   const symbol = Symbol.for('edge-runtime.inspect.custom')
   const value = { id: 1 }
