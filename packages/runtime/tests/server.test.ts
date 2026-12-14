@@ -1,3 +1,4 @@
+import { createLogger } from '../src/cli/logger'
 import { EdgeRuntime } from '../src/edge-runtime'
 import { runServer } from '../src/server'
 import fetch from 'node-fetch'
@@ -110,7 +111,7 @@ test('returns a clean 500 if the response body fails before streaming', async ()
   runtime.evaluate(`
     addEventListener('fetch', event => {
       const body = new ReadableStream({
-        start(controller) { controller.error(new Error('body failed')) }
+        start(controller) { controller.error(Object.create(null)) }
       })
       event.respondWith(new Response(body, {
         status: 201,
@@ -120,12 +121,18 @@ test('returns a clean 500 if the response body fails before streaming', async ()
     })
   `)
 
-  server = await runServer({ runtime })
+  const logger = createLogger()
+  logger.error = jest.fn()
+  server = await runServer({ runtime, logger })
   const response = await fetch(server.url)
   expect(response.status).toBe(500)
   expect(response.statusText).toBe('Internal Server Error')
   expect(response.headers.has('x-result')).toBe(false)
   expect(await response.text()).toBe('')
+  expect(logger.error).toHaveBeenCalledTimes(1)
+  expect(logger.error).toHaveBeenCalledWith(
+    'Request failed with an unprintable error',
+  )
 })
 
 test('aborts a partial response when its body fails', async () => {
