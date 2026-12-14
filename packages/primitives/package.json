@@ -6,8 +6,11 @@
   "main": "dist/index.js",
   "exports": {
     ".": {
+      "import": {
+        "types": "./index.d.mts",
+        "default": "./dist/index.mjs"
+      },
       "types": "./types/index.d.ts",
-      "import": "./dist/index.mjs",
       "default": "./dist/index.js"
     },
     "./load": {
@@ -54,6 +57,7 @@
   },
   "files": [
     "dist",
+    "index.d.mts",
     "load",
     "types"
   ],
