@@ -34,3 +34,20 @@ test('AbortSignal instances come from controllers or static methods', () => {
   // @ts-expect-error AbortSignal has no public constructor
   expect(() => new AbortSignal()).toThrow('Illegal constructor')
 })
+
+test('recognizes signals from requests and clones in the VM', () => {
+  const { AbortController, AbortSignal, Request } = new EdgeVM().context
+  const controller = new AbortController()
+  const request = new Request('https://example.com/', {
+    signal: controller.signal,
+  })
+  const clone = request.clone()
+  const reason = new Error('stop')
+  controller.abort(reason)
+
+  for (const signal of [request.signal, clone.signal]) {
+    expect(signal).toBeInstanceOf(AbortSignal)
+    expect(signal.reason).toBe(reason)
+  }
+  expect({ aborted: true, reason }).not.toBeInstanceOf(AbortSignal)
+})

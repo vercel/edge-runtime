@@ -53,7 +53,18 @@ export class AbortController {
   }
 }
 
+const NodeAbortSignal = global.AbortSignal
+
 export class AbortSignal extends EventTarget {
+  static [Symbol.hasInstance](value) {
+    // Undici creates native signals for requests and their clones. Only the
+    // exported base class should recognize them, not arbitrary subclasses.
+    return (
+      super[Symbol.hasInstance](value) ||
+      (this === AbortSignal && value instanceof NodeAbortSignal)
+    )
+  }
+
   constructor() {
     throw new TypeError('Illegal constructor')
   }
