@@ -7,3 +7,5 @@ Declare `FetchEvent` and `PromiseRejectionEvent` as subclasses of `Event` and ex
 `FetchEvent.response` can hold the promise passed to `respondWith()`. Await the property before reading response fields when the handler can return a promise.
 
 `FetchEvent.waitUntil()` accepts promises that resolve to values. The `awaiting` set now types their results as `unknown`.
+
+Use the host event types for `new EventTarget()` so it accepts `Event` instances from the same package. Explicit event maps keep their existing listener types.

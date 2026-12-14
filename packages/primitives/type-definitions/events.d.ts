@@ -1,7 +1,21 @@
-import type { EventTarget } from 'event-target-shim'
+import type {
+  Event as ShimEvent,
+  EventTarget as ShimTarget,
+} from 'event-target-shim'
 
-declare const EventTargetConstructor: typeof EventTarget
-declare const EventConstructor: typeof Event
+export type Event = globalThis.Event
+export const Event: typeof globalThis.Event
+export type EventTarget = globalThis.EventTarget
+
+// The runtime exports the host constructor. Keep the shim types only for
+// callers that explicitly supplied an event map in earlier releases.
+export const EventTarget: {
+  prototype: EventTarget
+  new <
+    Map extends Record<string, ShimEvent> | void = void,
+    Mode extends 'standard' | 'strict' = 'standard',
+  >(): void extends Map ? EventTarget : ShimTarget<Exclude<Map, void>, Mode>
+}
 
 export declare class FetchEvent extends Event {
   request: Request
@@ -20,5 +34,3 @@ export declare class PromiseRejectionEvent extends Event {
     init: { promise: Promise<unknown>; reason?: unknown },
   )
 }
-
-export { EventConstructor as Event, EventTargetConstructor as EventTarget }
