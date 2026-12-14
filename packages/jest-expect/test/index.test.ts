@@ -45,6 +45,15 @@ describe('Response matchers', () => {
     expect(new Response()).not.toHaveStatus(0)
   })
 
+  test('returns synchronous status matchers for nested assertions', () => {
+    const error = Response.error()
+    const zero = expect.toHaveStatus(0)
+    const notSuccessful = expect.not.toHaveStatus('Successful')
+    expect(zero.asymmetricMatch(error)).toBe(true)
+    expect(zero.asymmetricMatch(new Response())).toBe(false)
+    expect({ error }).toEqual({ error: notSuccessful })
+  })
+
   test('reports the expected status range on failure', () => {
     const response = new Response(null, { status: 404 })
     expect(() => expect(response).toHaveStatus('Successful')).toThrow(

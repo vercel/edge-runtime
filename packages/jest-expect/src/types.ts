@@ -97,7 +97,7 @@ interface SharedMatchers<R = unknown> {
   toHaveTextBody(body: string): R
 }
 
-export interface ResponseMatchers<R = unknown> extends SharedMatchers<R> {
+interface StatusMatchers<R> {
   /**
    * @description
    * Assert whether a response has a specific status code or belongs to a status range.
@@ -114,13 +114,19 @@ export interface ResponseMatchers<R = unknown> extends SharedMatchers<R> {
   toHaveStatus(...args: StatusParams): R
 }
 
+export interface ResponseMatchers<R = unknown>
+  extends SharedMatchers<R>, StatusMatchers<R> {}
+
 export interface RequestMatchers<R = unknown> extends SharedMatchers<R> {}
+
+// Only status checks can return a synchronous asymmetric match.
+type AsymmetricResult = { asymmetricMatch(other: unknown): boolean }
+type AsymmetricStatus = StatusMatchers<AsymmetricResult>
 
 declare global {
   namespace jest {
-    interface Expect extends RequestMatchers, ResponseMatchers {}
+    interface Expect extends AsymmetricStatus {}
     interface Matchers<R> extends RequestMatchers<R>, ResponseMatchers<R> {}
-    interface InverseAsymmetricMatchers
-      extends RequestMatchers, ResponseMatchers {}
+    interface InverseAsymmetricMatchers extends AsymmetricStatus {}
   }
 }
