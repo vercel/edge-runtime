@@ -1,5 +1,3 @@
-import { Callout } from 'nextra-theme-docs'
-
 # Edge Runtime User Agent
 
 The **@edge-runtime/user-agent** package gives some utilities on top of [ua-parser-js](https://faisalman.github.io/ua-parser-js/).
@@ -14,61 +12,37 @@ This package includes built-in TypeScript support.
 
 ## Usage
 
-Just call the exported `.userAgentFromString` method for getting the parsed data from an [User-Agent](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/User-Agent) HTTP header:
-
-```js
-import { userAgentFromString } from '@edge-runtime/user-agent'
-
-export default (request: Request) => {
-  const userAgent = request.headers.get('user-agent')
-  userAgentFromString(userAgent)
-
-  return Response.json(userAgent(request))
-  // => {
-  //   browser: {
-  //     major: '83',
-  //     name: 'Chrome',
-  //     version: '83.0.4103.116',
-  //   },
-  //   cpu: { architecture: 'amd64' },
-  //   engine: {
-  //     name: 'Blink',
-  //     version: '83.0.4103.116',
-  //   },
-  //   isBot: false,
-  //   os: {
-  //     name: 'Windows',
-  //     version: '10',
-  //   },
-  //   ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)…'
-  // }
-}
-```
-
-or alternatively, you can call `.userAgent` and pass the `Request` instance:
+Pass an incoming `Request` to `userAgent` to parse its [User-Agent](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/User-Agent) header. A missing or empty header returns an empty `ua` string and `isBot: false`.
 
 ```ts
 import { userAgent } from '@edge-runtime/user-agent'
 
-export default (request: Request) => {
-  return Response.json(userAgent(request))
-  // => {
-  //   browser: {
-  //     major: '83',
-  //     name: 'Chrome',
-  //     version: '83.0.4103.116',
-  //   },
-  //   cpu: { architecture: 'amd64' },
-  //   engine: {
-  //     name: 'Blink',
-  //     version: '83.0.4103.116',
-  //   },
-  //   isBot: false,
-  //   os: {
-  //     name: 'Windows',
-  //     version: '10',
-  //   },
-  //   ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)…'
-  // }
+export default (request: Request) => Response.json(userAgent(request))
+```
+
+If you already have the header value, pass it to `userAgentFromString`. It accepts the `null` returned by `request.headers.get('user-agent')` when the header is missing.
+
+For a repeatable browser example, pass a string directly. Browsers can omit a custom `User-Agent` when constructing a `Request`.
+
+```ts
+import { userAgentFromString } from '@edge-runtime/user-agent'
+
+const result = userAgentFromString('Chrome/83.0.4103.116')
+console.log(JSON.stringify(result))
+```
+
+The example prints the following JSON. An empty object means the parser found no details for that category.
+
+```json
+{
+  "ua": "Chrome/83.0.4103.116",
+  "browser": { "name": "Chrome", "version": "83.0.4103.116", "major": "83" },
+  "engine": {},
+  "os": {},
+  "device": {},
+  "cpu": {},
+  "isBot": false
 }
 ```
+
+For long headers, the underlying parser limits `ua` to 500 characters. The `isBot` check uses the full input. Keep the original header if you need the complete string.

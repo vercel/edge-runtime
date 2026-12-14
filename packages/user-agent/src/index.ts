@@ -4,6 +4,7 @@ export interface UserAgent {
   isBot: boolean
   ua: string
   browser: {
+    major?: string
     name?: string
     version?: string
   }
@@ -31,14 +32,25 @@ export function isBot(input: string): boolean {
   )
 }
 
-export function userAgentFromString(input: string | undefined): UserAgent {
-  return {
-    ...parseua(input),
-    isBot: input === undefined ? false : isBot(input),
+export function userAgentFromString(
+  input: string | null | undefined,
+): UserAgent {
+  // ua-parser-js falls back to window.navigator.userAgent for empty input.
+  if (!input) {
+    return {
+      ua: '',
+      isBot: false,
+      browser: {},
+      cpu: {},
+      device: {},
+      engine: {},
+      os: {},
+    }
   }
+  return { ...parseua(input), isBot: isBot(input) }
 }
 
 type HeaderLike = { get(key: string): string | null | undefined }
 export function userAgent(request?: { headers: HeaderLike }): UserAgent {
-  return userAgentFromString(request?.headers?.get('user-agent') || undefined)
+  return userAgentFromString(request?.headers?.get('user-agent'))
 }

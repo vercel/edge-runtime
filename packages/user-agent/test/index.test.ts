@@ -39,6 +39,33 @@ describe('userAgent()', () => {
 describe('userAgentFromString()', () => {
   it('can receive a nil value', () => {
     expect(userAgentFromString(undefined)).toEqual(emptyParsedUA)
+    expect(userAgentFromString(null)).toEqual(emptyParsedUA)
+  })
+
+  it('does not substitute the browser user agent for missing headers', () => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'window')
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: { navigator: { userAgent: 'Chrome/123.0' } },
+    })
+    try {
+      // ua-parser-js captures window when the module loads.
+      jest.isolateModules(() => {
+        const parser: typeof import('../src') = require('../src')
+        expect(parser.userAgent(new Request('https://example.com'))).toEqual(
+          emptyParsedUA,
+        )
+        expect(parser.userAgentFromString('')).toEqual(emptyParsedUA)
+        const headers = new Headers({ 'user-agent': 'Googlebot/2.1' })
+        expect(parser.userAgent({ headers })).toMatchObject({
+          ua: 'Googlebot/2.1',
+          isBot: true,
+        })
+      })
+    } finally {
+      if (original) Object.defineProperty(globalThis, 'window', original)
+      else Reflect.deleteProperty(globalThis, 'window')
+    }
   })
 
   it('parses regular user-agent', () => {
