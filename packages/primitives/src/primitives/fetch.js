@@ -14,7 +14,7 @@ import {
 function addDuplexToInit(options) {
   return typeof options === 'undefined' ||
     (typeof options === 'object' && options.duplex === undefined)
-    ? { duplex: 'half', ...options }
+    ? { ...options, duplex: 'half' }
     : options
 }
 

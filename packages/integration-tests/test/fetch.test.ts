@@ -110,6 +110,28 @@ describe('fetch', () => {
     expect(text).toBe('Example Domain')
   })
 
+  guard(it, isEdgeRuntime).each(['fetch', 'Request'])(
+    'defaults undefined duplex for streamed uploads via %s',
+    async (api) => {
+      server = createServer((req, res) => {
+        req.pipe(res)
+      })
+      const url = await listen(server)
+      const init = {
+        method: 'POST',
+        body: new Response('payload').body,
+        duplex: undefined,
+      }
+      const response =
+        api === 'fetch'
+          ? await fetch(url, init)
+          : await fetch(new Request(url, init))
+
+      expect(await response.text()).toBe('payload')
+      expect(init.duplex).toBeUndefined()
+    },
+  )
+
   test('perform a POST as application/json', async () => {
     server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
       if (req.method !== 'POST') {
