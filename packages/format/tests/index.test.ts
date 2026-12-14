@@ -1,6 +1,172 @@
+import { runInNewContext } from 'node:vm'
 import { createFormat } from '../dist'
 
 const format = createFormat()
+
+it('inspects arrays with an own keys property', () => {
+  const array = Object.assign([1], { keys: 'label', '01': 2 })
+  expect(format(array)).toBe("[ 1, keys: 'label', 01: 2 ]")
+
+  const hidden = Object.defineProperty([1], 'keys', { value: 2 })
+  expect(format(hidden)).toBe('[ 1 ]')
+  expect(format('%o', hidden)).toBe('[ 1, [length]: 1, [keys]: 2 ]')
+
+  const bytes = Object.defineProperty(new Uint8Array([2]), 'keys', {
+    enumerable: true,
+    get() {
+      throw new Error('unexpected getter call')
+    },
+  })
+  expect(format(bytes)).toBe('Uint8Array(1) [ 2, keys: [Getter] ]')
+})
+
+it('distinguishes hidden accessors from enumerable properties', () => {
+  const value = Object.defineProperty({ visible: 1 }, 'hidden', {
+    get() {
+      throw new Error('unexpected getter call')
+    },
+  })
+  expect(format('%O', value)).toBe('{ visible: 1 }')
+  expect(format('%o', value)).toBe('{ visible: 1, [hidden]: [Getter] }')
+})
+
+it('inspects a shadowed constructor as a property without calling it', () => {
+  class Scores extends Array<number> {}
+  const values = [[1], new Uint8Array([1]), new Scores(1, 2), { id: 1 }]
+  for (const value of values) {
+    Object.defineProperty(value, 'constructor', {
+      enumerable: true,
+      get() {
+        throw new Error('unexpected constructor read')
+      },
+    })
+  }
+  expect(format(values[0])).toBe('[ 1, constructor: [Getter] ]')
+  expect(format(values[1])).toBe('Uint8Array(1) [ 1, constructor: [Getter] ]')
+  expect(format(values[2])).toBe('Scores(2) [ 1, 2, constructor: [Getter] ]')
+  expect(format(values[3])).toBe('{ id: 1, constructor: [Getter] }')
+})
+
+it('uses the array type when an intermediate prototype shadows constructor', () => {
+  const prototype = Object.create(Array.prototype, {
+    constructor: {
+      get() {
+        throw new Error('unexpected inherited constructor read')
+      },
+    },
+  })
+  expect(format(Object.setPrototypeOf([1], prototype))).toBe('[ 1 ]')
+  const other = Object.create(Array.prototype, { constructor: { value: Date } })
+  expect(format(Object.setPrototypeOf([1], other))).toBe('[ 1 ]')
+  const value = Object.assign([1], { constructor: { name: 'label' } })
+  expect(format(value)).toBe("[ 1, constructor: { name: 'label' } ]")
+})
+
+it('keeps array slots and properties without an array prototype', () => {
+  const values = Object.setPrototypeOf(
+    Object.assign(Array(3), { 1: 42, x: 2 }),
+    null,
+  )
+  expect(format(values)).toBe(
+    '[Array(3): null prototype] [ <1 empty item>, 42, <1 empty item>, x: 2 ]',
+  )
+  expect(format('%o', values)).toContain('[length]: 3')
+  expect(format(Object.setPrototypeOf([], null))).toBe(
+    '[Array(0): null prototype] []',
+  )
+})
+
+it('groups array holes separately from undefined and named properties', () => {
+  expect(format(Array(3))).toBe('[ <3 empty items> ]')
+  const array = Object.assign(Array(4), { 1: undefined, keys: 'label' })
+  expect(format(array)).toBe(
+    "[ <1 empty item>, undefined, <2 empty items>, keys: 'label' ]",
+  )
+})
+
+it('skips sparse ranges without checking each absent index', () => {
+  const array = Array(10000)
+  array[0] = 1
+  Object.defineProperty(array, 9998, { value: 42 })
+  let checks = 0
+  const value = new Proxy(array, {
+    ownKeys: (target) => Reflect.ownKeys(target).reverse(),
+    getOwnPropertyDescriptor(target, key) {
+      checks++
+      return Reflect.getOwnPropertyDescriptor(target, key)
+    },
+  })
+  expect(format(value)).toBe('[ 1, <9997 empty items>, 42, <1 empty item> ]')
+  expect(checks).toBeLessThan(10)
+})
+
+it('keeps visible and hidden symbol properties on arrays', () => {
+  for (const value of [Array(2), new Uint8Array(2)]) {
+    Object.defineProperty(value, Symbol('visible'), {
+      enumerable: true,
+      value: 1,
+    })
+    Object.defineProperty(value, Symbol('hidden'), { value: 2 })
+    expect(format(value)).toContain('[Symbol(visible)]: 1')
+    expect(format(value)).not.toContain('[Symbol(hidden)]')
+    expect(format('%o', value)).toContain('[Symbol(hidden)]: 2')
+  }
+})
+
+it('recognizes typed arrays with custom tags across realms', () => {
+  const bytes = runInNewContext('new Uint8Array([42])')
+  Object.defineProperty(bytes, Symbol.toStringTag, { value: 'Bytes' })
+  expect(format(bytes)).toBe('Uint8Array(1) [ 42 ]')
+})
+
+it('inspects typed arrays before consulting collection tags', () => {
+  for (const tag of ['Set', 'Map']) {
+    const bytes = Object.defineProperty(
+      new Uint8Array([5]),
+      Symbol.toStringTag,
+      {
+        value: tag,
+      },
+    )
+    expect(format(bytes)).toBe('Uint8Array(1) [ 5 ]')
+  }
+
+  const bytes = Object.defineProperty(new Uint8Array([5]), Symbol.toStringTag, {
+    get() {
+      throw new Error('unexpected tag read')
+    },
+  })
+  expect(format('%O', bytes)).toBe('Uint8Array(1) [ 5 ]')
+  expect(format('%o', bytes)).toContain('[Getter]')
+})
+
+if ('Float16Array' in globalThis) {
+  it('formats half-precision arrays with their length and signed zero', () => {
+    const values = runInNewContext('new Float16Array([1.5, -0])')
+    expect(format(values)).toBe('Float16Array(2) [ 1.5, -0 ]')
+  })
+}
+
+it('keeps negative zero when inspecting floating-point array elements', () => {
+  expect(format(new Float32Array([-0]))).toBe('Float32Array(1) [ -0 ]')
+  expect(format(new Float64Array([-0]))).toBe('Float64Array(1) [ -0 ]')
+})
+
+it('inspects shadowed typed array metadata without reading getters', () => {
+  const bytes = new Uint8Array([2])
+  for (const key of ['length', 'byteLength', 'buffer']) {
+    Object.defineProperty(bytes, key, {
+      enumerable: true,
+      get() {
+        throw new Error('unexpected getter call')
+      },
+    })
+  }
+  expect(format(bytes)).toContain('Uint8Array(1) [')
+  const hidden = format('%o', bytes)
+  expect(hidden).toContain('length: [Getter]')
+  expect(hidden).not.toContain('[length]:')
+})
 
 it('first argument', () => {
   expect(format()).toBe('')
@@ -270,7 +436,7 @@ it('object generic (%O)', () => {
 it('object (%o)', () => {
   expect(format('%o')).toBe('%o')
   expect(format('%o', 'foo')).toBe("'foo'")
-  expect(format('%o', [1, 2, 3])).toBe('[ 1, 2, 3, length: 3 ]')
+  expect(format('%o', [1, 2, 3])).toBe('[ 1, 2, 3, [length]: 3 ]')
   expect(format('%o', BigInt(9007199254740991))).toBe('9007199254740991n')
   expect(format('%o', Symbol('mysymbol'))).toBe('Symbol(mysymbol)')
   expect(format('%o', { foo: 'bar' })).toBe("{ foo: 'bar' }")
@@ -281,7 +447,7 @@ it('object (%o)', () => {
     const error = new Error('mock error')
     delete error.stack
     expect(format('%o', error)).toBe(
-      "Error: mock error { message: 'mock error' }",
+      "Error: mock error { [message]: 'mock error' }",
     )
   })()
 
