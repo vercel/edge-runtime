@@ -1,18 +1,20 @@
-// Reference required types from the default lib
+import './globals'
+import type * as Edge from '@edge-runtime/primitives'
 
-/// <reference lib="ES2019" />
+// TypeScript 6 uses globals.d.ts directly. On older compilers Node 24 can
+// already declare URLPattern, so its constructor must match exactly.
+// @ts-ignore -- Edge projects do not require Node declarations.
+type NodeUrl = typeof import('node:url')
 
-import * as Edge from '@edge-runtime/primitives'
+// An unresolved module has an unrestricted key set. Use the polyfill for
+// that case and for Node versions without a URLPattern export.
+type PatternConstructor = string extends keyof NodeUrl
+  ? typeof Edge.URLPattern
+  : NodeUrl extends { URLPattern: infer T }
+    ? T
+    : typeof Edge.URLPattern
 
 declare global {
-  function addEventListener(
-    type: 'fetch',
-    listener: (event: Edge.FetchEvent) => void,
-  ): void
-  const EdgeRuntime: Record<never, never>
-  const globalThis: typeof Edge
-  const FetchEvent: typeof Edge.FetchEvent
-  const URLPattern: typeof Edge.URLPattern
+  interface URLPattern extends InstanceType<PatternConstructor> {}
+  var URLPattern: PatternConstructor
 }
-
-export {}
