@@ -1,8 +1,8 @@
-declare const TextEncoderConstructor: typeof TextEncoder
-declare const TextDecoderConstructor: typeof TextDecoder
+export type TextEncoder = InstanceType<typeof globalThis.TextEncoder>
+export declare const TextEncoder: typeof globalThis.TextEncoder
 
-export { TextEncoderConstructor as TextEncoder }
-export { TextDecoderConstructor as TextDecoder }
+export type TextDecoder = InstanceType<typeof globalThis.TextDecoder>
+export declare const TextDecoder: typeof globalThis.TextDecoder
 
 declare const _atob: typeof atob
 declare const _btoa: typeof btoa

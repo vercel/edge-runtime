@@ -285,10 +285,12 @@ export type EdgeContext = VMContext & {
   atob: typeof EdgePrimitives.atob
   Blob: typeof EdgePrimitives.Blob
   btoa: typeof EdgePrimitives.btoa
+  CompressionStream: typeof EdgePrimitives.CompressionStream
   console: typeof EdgePrimitives.console
   crypto: typeof EdgePrimitives.crypto
   Crypto: typeof EdgePrimitives.Crypto
   CryptoKey: typeof EdgePrimitives.CryptoKey
+  DecompressionStream: typeof EdgePrimitives.DecompressionStream
   DOMException: typeof EdgePrimitives.DOMException
   Event: typeof EdgePrimitives.Event
   EventTarget: typeof EdgePrimitives.EventTarget
@@ -369,6 +371,8 @@ function addPrimitives(context: VMContext) {
       'DOMException',
 
       // Streams
+      'CompressionStream',
+      'DecompressionStream',
       'ReadableStream',
       'ReadableStreamBYOBReader',
       'ReadableStreamDefaultReader',

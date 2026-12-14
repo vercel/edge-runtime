@@ -1,4 +1,8 @@
 import type { EdgeVM as IEdgeRuntime } from '../src/edge-vm'
+import type {
+  CompressionStream as Encoder,
+  DecompressionStream as Decoder,
+} from '@edge-runtime/primitives'
 
 const handlerByEvent = new Map<string | symbol, Function>()
 
@@ -36,6 +40,21 @@ describe('Global primitives', () => {
     expect(keys).not.toContain('__conditionallyUpdatesHandlerList')
   })
 
+  it.each(['gzip', 'deflate'] as const)(
+    'round-trips %s streams',
+    async (format) => {
+      const { CompressionStream, DecompressionStream, Response } =
+        runtime.context
+      const encoder: Encoder = new CompressionStream(format)
+      const decoder: Decoder = new DecompressionStream(format)
+      const body = new Response('hello streams').body!
+      const response = new Response(
+        body.pipeThrough(encoder).pipeThrough(decoder),
+      )
+      expect(await response.text()).toBe('hello streams')
+    },
+  )
+
   it.each([
     { api: 'AbortController' },
     { api: 'AbortSignal' },
@@ -51,7 +70,9 @@ describe('Global primitives', () => {
     { api: 'btoa' },
     { api: 'clearInterval' },
     { api: 'clearTimeout' },
+    { api: 'CompressionStream' },
     { api: 'console' },
+    { api: 'DecompressionStream' },
     { api: 'crypto' },
     { api: 'Crypto' },
     { api: 'CryptoKey' },
@@ -144,8 +165,7 @@ describe('Global primitives', () => {
       return `!!${api}`
     })()
 
-    const value = runtime.evaluate(assertion)
-    expect(value).toBeDefined()
+    expect(runtime.evaluate(assertion)).toBe(true)
   })
 })
 describe('General behaviour', () => {

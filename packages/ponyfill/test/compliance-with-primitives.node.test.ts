@@ -1,3 +1,4 @@
+import * as streams from 'node:stream/web'
 import { parse } from 'acorn-loose'
 import { createRequire } from './create-require'
 import { promises as fs } from 'fs'
@@ -5,16 +6,6 @@ import { simple } from 'acorn-walk'
 import { EdgeVM } from '@edge-runtime/vm'
 
 test('exports all primitives in Edge Runtime', async () => {
-  const exportedNames = await getExportedNames()
-
-  const anyObject = exportedNames.reduce(
-    (acc: Record<string, any>, name: string) => {
-      acc[name] = expect.anything()
-      return acc
-    },
-    {},
-  )
-
   const runtime = new EdgeVM({
     codeGeneration: { strings: false, wasm: false },
   })
@@ -24,34 +15,30 @@ test('exports all primitives in Edge Runtime', async () => {
 
   const result = moduleRequire(require.resolve('..'), require.resolve('..'))
 
-  for (const key of LIMBO_STATE) {
-    delete anyObject[key]
-    delete result[key]
-  }
-
-  expect(result).toEqual(anyObject)
+  await expectExports(result)
+  expect(result.CompressionStream).toBe(runtime.context.CompressionStream)
+  expect(result.DecompressionStream).toBe(runtime.context.DecompressionStream)
 })
 
 test('exports all primitives in Node.js', async () => {
-  const exportedNames = await getExportedNames()
-
-  const anyObject = exportedNames.reduce(
-    (acc: Record<string, any>, name: string) => {
-      acc[name] = expect.anything()
-      return acc
-    },
-    {},
-  )
-
-  const result = { ...require('..') }
-
-  for (const key of LIMBO_STATE) {
-    delete anyObject[key]
-    delete result[key]
-  }
-
-  expect(result).toEqual(anyObject)
+  const result = require('..')
+  await expectExports(result)
+  expect(result.CompressionStream).toBe(streams.CompressionStream)
+  expect(result.DecompressionStream).toBe(streams.DecompressionStream)
 })
+
+async function expectExports(result: Record<string, unknown>) {
+  const names = await getExportedNames()
+  const expected = Object.fromEntries(
+    names.map((name) => [name, expect.anything()]),
+  )
+  const actual = { ...result }
+  for (const key of LIMBO_STATE) {
+    delete expected[key]
+    delete actual[key]
+  }
+  expect(actual).toEqual(expected)
+}
 
 async function getExportedNames() {
   const typesPath = require.resolve('@edge-runtime/primitives/types/index.d.ts')

@@ -1,6 +1,8 @@
 'use strict'
 
 export {
+  CompressionStream,
+  DecompressionStream,
   ReadableStream,
   ReadableStreamBYOBReader,
   ReadableStreamDefaultReader,
