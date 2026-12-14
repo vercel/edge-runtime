@@ -65,7 +65,7 @@ export function createFormat(opts: FormatterOptions = {}) {
     }
 
     let index = 1
-    let str = String(firstArg).replace(/%[sjdOoif%]/g, (token) => {
+    let str = String(firstArg).replace(/%[csjdOoif%]/g, (token) => {
       if (token === '%%') return '%'
       if (index >= args.length) return token
       switch (token) {
@@ -80,6 +80,10 @@ export function createFormat(opts: FormatterOptions = {}) {
           if (!kind(arg, 'object') || arg === null) return String(arg)
           return tryStringConversion(arg) ?? format(arg)
         }
+        case '%c':
+          // Plain text consoles consume the CSS argument without applying it.
+          index++
+          return ''
         case '%j':
           return safeStringify(args[index++])
         case '%d':

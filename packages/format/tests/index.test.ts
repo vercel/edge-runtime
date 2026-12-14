@@ -182,6 +182,13 @@ it('first argument', () => {
   }
 })
 
+it('consumes console styles without shifting later placeholders', () => {
+  expect(format('%c%s%c %d', 'color:red', 'ready', '', 42)).toBe('ready 42')
+  expect(format('%c', Symbol('style'))).toBe('')
+  expect(format('%%c %c%s', 'color:red', 'ok', 'extra')).toBe('%c ok extra')
+  expect(format('%s%c', 'ready')).toBe('ready%c')
+})
+
 it('consumes one symbol per numeric placeholder', () => {
   const value = Symbol('id')
   expect(format('%d %i %f %s', value, value, value, 'done')).toBe(
