@@ -1,6 +1,39 @@
 import { EdgeRuntime } from '../src/edge-runtime'
 import { runServer } from '../src/server'
+import { createHandler } from '../src/server/create-handler'
+import { IncomingMessage, ServerResponse } from 'http'
+import { Socket } from 'net'
 import fetch from 'node-fetch'
+
+test('waitUntil reports a dispatch failure while effects remain pending', async () => {
+  const runtime = new EdgeRuntime()
+  const error = runtime.evaluate<Error>(`
+    globalThis.dispatchError = new Error('dispatch failed')
+    globalThis.started = new Promise(start => {
+      addEventListener('fetch', async event => {
+        event.waitUntil(new Promise(done => { globalThis.finishEffect = done }))
+        start()
+        await new Promise(done => { globalThis.finishDispatch = done })
+        throw { toString() { throw globalThis.dispatchError } }
+      })
+    })
+    globalThis.dispatchError
+  `)
+  const { handler, waitUntil } = createHandler({ runtime })
+  const request = new IncomingMessage(new Socket())
+  request.method = 'GET'
+  request.url = '/'
+  request.headers.host = 'localhost'
+  const dispatchFailure = expect(
+    handler(request, new ServerResponse(request)),
+  ).rejects.toBe(error)
+  await runtime.evaluate('started')
+  const waitFailure = expect(waitUntil()).rejects.toBe(error)
+  runtime.evaluate('finishDispatch()')
+  await Promise.all([dispatchFailure, waitFailure])
+  runtime.evaluate('finishEffect()')
+  await expect(waitUntil()).resolves.toEqual([])
+})
 
 test('shares shutdown across concurrent and later close calls', async () => {
   const server = await runServer({ runtime: new EdgeRuntime() })

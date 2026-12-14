@@ -41,11 +41,12 @@ export class FetchEvent extends Event {
 
   // Capture new registrations immediately. A child can settle and leave
   // awaiting before the parent that registered it finishes.
-  waitForEffects() {
-    if (!this.awaiting.size) return Promise.resolve([])
+  waitForEffects(until) {
+    if (!until && !this.awaiting.size) return Promise.resolve([])
     return new Promise((resolve, reject) => {
       const results = []
-      let pending = 0
+      // The listener can register more effects before returning its response.
+      let pending = until ? 1 : 0
       let failure
       const settle = () => {
         if (--pending !== 0) return
@@ -53,25 +54,33 @@ export class FetchEvent extends Event {
         if (failure) reject(failure.error)
         else resolve(results)
       }
+      const fail = (error) => {
+        if (!pending) return
+        // Siblings can still register work after the first failure.
+        failure ??= { error }
+        settle()
+      }
       const track = (promise) => {
         const index = results.length
         results.push(undefined)
         pending++
-        promise.then(
-          (value) => {
-            results[index] = value
-            settle()
-          },
-          (error) => {
-            // Siblings can still register work after the first failure.
-            failure ??= { error }
-            settle()
-          },
-        )
+        promise.then((value) => {
+          if (!pending) return
+          results[index] = value
+          settle()
+        }, fail)
       }
       this.#waiters ??= new Set()
       this.#waiters.add(track)
       for (const promise of this.awaiting) track(promise)
+      until?.then(settle, (error) => {
+        // A failed dispatch has no response to wait for.
+        this.#waiters.delete(track)
+        pending = 0
+        results.length = 0
+        failure = undefined
+        reject(error)
+      })
     })
   }
 }

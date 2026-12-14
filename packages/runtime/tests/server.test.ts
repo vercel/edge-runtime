@@ -204,6 +204,42 @@ test('includes waitUntil effects before the handler returns its response', async
   await expect(pending).resolves.toEqual([['done']])
 })
 
+test('reports a waitUntil rejection that settles before the response', async () => {
+  const runtime = new EdgeRuntime()
+  runtime.evaluate(`
+    globalThis.started = new Promise(resolve => {
+      addEventListener('fetch', event => {
+        event.waitUntil(new Promise((_, reject) => { globalThis.fail = reject }))
+        event.respondWith(new Promise(send => { globalThis.send = send }))
+        resolve()
+      })
+    })
+  `)
+
+  server = await runServer({ runtime })
+  const response = fetch(server.url)
+  await runtime.evaluate('started')
+  const earlyFailure = server.waitUntil().then(
+    () => undefined,
+    (error) => error,
+  )
+  const error = runtime.evaluate<Error>("new Error('effect failed')")
+  runtime.evaluate<(error: Error) => void>('fail')(error)
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  const lateWait = server.waitUntil()
+  runtime.evaluate("send(new Response('ok'))")
+
+  const [http, rejection, lateEffects] = await Promise.all([
+    response,
+    earlyFailure,
+    lateWait,
+  ])
+  expect(await http.text()).toBe('ok')
+  expect(rejection).toBe(error)
+  expect(lateEffects).toEqual([[]])
+  await expect(server.waitUntil()).resolves.toEqual([])
+})
+
 test('adopts follow-up waitUntil values and subscribes to a pending thenable once', async () => {
   const runtime = new EdgeRuntime()
   runtime.evaluate(`
