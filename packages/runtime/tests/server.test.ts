@@ -1,3 +1,4 @@
+import { createLogger } from '../src/cli/logger'
 import { EdgeRuntime } from '../src/edge-runtime'
 import { runServer } from '../src/server'
 import fetch from 'node-fetch'
@@ -103,6 +104,56 @@ test('responds with an error when the code fails', async () => {
   const response = await fetch(server.url)
   expect(response).toBeTruthy()
   expect(response.status).toEqual(500)
+})
+
+test('returns a clean 500 if the response body fails before streaming', async () => {
+  const runtime = new EdgeRuntime()
+  runtime.evaluate(`
+    addEventListener('fetch', event => {
+      const body = new ReadableStream({
+        start(controller) { controller.error(Object.create(null)) }
+      })
+      event.respondWith(new Response(body, {
+        status: 201,
+        statusText: 'Created',
+        headers: { 'x-result': 'success' }
+      }))
+    })
+  `)
+
+  const logger = createLogger()
+  logger.error = jest.fn()
+  server = await runServer({ runtime, logger })
+  const response = await fetch(server.url)
+  expect(response.status).toBe(500)
+  expect(response.statusText).toBe('Internal Server Error')
+  expect(response.headers.has('x-result')).toBe(false)
+  expect(await response.text()).toBe('')
+  expect(logger.error).toHaveBeenCalledTimes(1)
+  expect(logger.error).toHaveBeenCalledWith(
+    'Request failed with an unprintable error',
+  )
+})
+
+test('aborts a partial response when its body fails', async () => {
+  const runtime = new EdgeRuntime()
+  runtime.evaluate(`
+    addEventListener('fetch', event => {
+      event.respondWith(new Response(new ReadableStream({
+        start(controller) {
+          controller.enqueue(new Uint8Array([42]))
+          globalThis.fail = () => controller.error(new Error('body failed'))
+        }
+      })))
+    })
+  `)
+
+  server = await runServer({ runtime })
+  const response = await globalThis.fetch(server.url)
+  const reader = response.body!.getReader()
+  expect((await reader.read()).value).toEqual(new Uint8Array([42]))
+  runtime.evaluate('fail()')
+  await expect(reader.read()).rejects.toThrow()
 })
 
 test('works with POST HTTP method', async () => {

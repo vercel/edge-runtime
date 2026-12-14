@@ -1,3 +1,4 @@
+import { types } from 'node:util'
 import type { IncomingMessage } from 'http'
 import type { Writable } from 'stream'
 import { Readable } from 'stream'
@@ -95,8 +96,16 @@ function replaceRequestBody<T extends IncomingMessage>(
   return base
 }
 
-function isUint8ArrayChunk(value: any): value is Uint8Array {
-  return value?.constructor?.name == 'Uint8Array'
+function assertByteChunk(
+  reader: ReadableStreamDefaultReader,
+  value: unknown,
+): asserts value is Uint8Array {
+  if (!types.isUint8Array(value)) {
+    const error = new TypeError('This ReadableStream did not return bytes.')
+    // A failed cancellation must not replace the chunk error.
+    reader.cancel(error).catch(() => {})
+    throw error
+  }
 }
 
 /**
@@ -107,30 +116,23 @@ function isUint8ArrayChunk(value: any): value is Uint8Array {
 export async function* consumeUint8ArrayReadableStream(
   body?: ReadableStream,
 ): AsyncGenerator<Uint8Array, void, unknown> {
-  const reader = body?.getReader()
-  if (reader) {
-    let error
-    try {
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) {
-          return
-        }
-
-        if (!isUint8ArrayChunk(value)) {
-          error = new TypeError('This ReadableStream did not return bytes.')
-          break
-        }
-        yield value
-      }
-    } finally {
-      if (error) {
-        reader.cancel(error)
-        throw error
-      } else {
-        reader.cancel()
-      }
+  if (!body) return
+  const reader = body.getReader()
+  let yielding = false
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) return
+      assertByteChunk(reader, value)
+      yielding = true
+      yield value
+      yielding = false
     }
+  } finally {
+    // Only an early exit at yield needs cancellation. Waiting for a tee'd
+    // branch to cancel could block the caller from consuming its sibling.
+    if (yielding) reader.cancel().catch(() => {})
+    reader.releaseLock()
   }
 }
 
@@ -145,52 +147,63 @@ export async function pipeBodyStreamToResponse(
 ) {
   if (!body) return
 
-  // If the client has already disconnected, then we don't need to pipe anything.
-  if (res.destroyed) return body.cancel()
-
-  // When the server pushes more data than the client reads, then we need to
-  // wait for the client to catch up before writing more data. We register this
-  // generic handler once so that we don't incur constant register/unregister
-  // calls.
-  let drainResolve: () => void
-  res.on('drain', () => drainResolve?.())
-
-  // If the user aborts, then we'll receive a close event before the
-  // body closes. In that case, we want to end the streaming.
-  let open = true
-  res.on('close', () => {
-    open = false
-    drainResolve?.()
-  })
+  if (res.destroyed || res.writableEnded) return body.cancel()
 
   const reader = body.getReader()
-  while (open) {
-    const { done, value } = await reader.read()
-    if (done) break
-
-    if (!isUint8ArrayChunk(value)) {
-      const error = new TypeError('This ReadableStream did not return bytes.')
-      reader.cancel(error)
-      throw error
-    }
-
-    if (open) {
-      const bufferSpaceAvailable = res.write(value)
-
-      // If there's no more space in the buffer, then we need to wait on the
-      // client to read data before pushing again.
-      if (!bufferSpaceAvailable) {
-        await new Promise<void>((res) => {
-          drainResolve = res
-        })
-      }
-    }
-
-    // If the client disconnected early, then we need to cleanup the stream.
-    // This cannot be joined with the above if-statement, because the client may
-    // have disconnected while waiting for a drain signal.
-    if (!open) {
-      return reader.cancel()
-    }
+  let cancellation: Promise<void> | undefined
+  let failure: { error: unknown } | undefined
+  let resolveDrain: (() => void) | undefined
+  const onDrain = () => resolveDrain?.()
+  const onStop = () => {
+    // A writable may finish without closing, or emit both events. Keep the
+    // first cancellation promise so a later close cannot hide its failure.
+    cancellation ??= reader.cancel(failure?.error)
+    onDrain()
   }
+
+  const onError = (error: unknown) => {
+    // A writable with autoDestroy disabled can error without closing or draining.
+    failure = { error }
+    onStop()
+  }
+
+  // A body can fail while the writable is blocked. Wake the drain waiter
+  // so the next read reports the error without waiting for another write.
+  reader.closed.catch(onDrain)
+  res.once('error', onError)
+  res.on('drain', onDrain)
+  res.once('finish', onStop)
+  res.once('close', onStop)
+  try {
+    while (!cancellation) {
+      const { done, value } = await reader.read()
+      if (done || cancellation) break
+      // end() prevents writes immediately, even while _final delays finish.
+      if (res.writableEnded || res.destroyed) {
+        onStop()
+        break
+      }
+
+      assertByteChunk(reader, value)
+      try {
+        if (res.write(value) || cancellation) continue
+      } catch (error) {
+        onError(error)
+        break
+      }
+      await new Promise<void>((resolve) => {
+        resolveDrain = resolve
+      })
+    }
+  } finally {
+    res.off('error', onError)
+    res.off('finish', onStop)
+    res.off('close', onStop)
+    res.off('drain', onDrain)
+    reader.releaseLock()
+    // Cleanup can reject or wait for a tee sibling. Preserve the write failure.
+    if (failure) cancellation?.catch(() => {})
+    else if (cancellation) await cancellation
+  }
+  if (failure) throw failure.error
 }
