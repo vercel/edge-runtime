@@ -565,16 +565,16 @@ function reduceToSingleString(
 }
 
 function safeStringify(input: unknown) {
-  let seen = new WeakSet()
+  const ancestors: object[] = []
   return JSON.stringify(input, function (this: unknown, _key, value) {
     if (value !== null && kind(value, 'object')) {
-      // Top-level array entries can share objects. Track each independently
-      // while keeping references back to the array circular.
-      if (this === input && Array.isArray(input)) {
-        seen = new WeakSet([input])
+      // The replacer's receiver is the current parent. Drop completed branches
+      // so references shared by siblings are not mistaken for cycles.
+      while (ancestors.length && ancestors[ancestors.length - 1] !== this) {
+        ancestors.pop()
       }
-      if (seen.has(value)) return '[Circular]'
-      seen.add(value)
+      if (ancestors.includes(value)) return '[Circular]'
+      ancestors.push(value)
     }
     return value
   })

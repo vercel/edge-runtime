@@ -261,6 +261,12 @@ it('keeps repeated array elements independent and marks cycles in %j', () => {
   expect(format('%j', values)).toBe('[{"value":1},{"value":1},"[Circular]"]')
 })
 
+it('serializes shared objects in sibling branches of %j', () => {
+  const shared = { id: 1 }
+  const value = { left: [shared, shared], right: { shared } }
+  expect(format('%j', value)).toBe(JSON.stringify(value))
+})
+
 it('digit (%d)', () => {
   expect(format('%d')).toBe('%d')
   expect(format('%d', 'foo')).toBe('NaN')
@@ -484,7 +490,7 @@ it('custom inspect symbol', () => {
       `<ref *1> {\n  name: 'name',\n  a: { o: [Circular *1] },\n  b: { a: { o: [Circular *1] } },\n  c: [Circular *1]\n}`,
     )
     expect(format('%j', new Password('r0sebud'))).toBe(
-      `{"deepObject":{"name":"name","a":{"o":"[Circular]"},"b":{"a":"[Circular]"},"c":"[Circular]"}}`,
+      `{"deepObject":{"name":"name","a":{"o":"[Circular]"},"b":{"a":{"o":"[Circular]"}},"c":"[Circular]"}}`,
     )
   })()
 })
