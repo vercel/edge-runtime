@@ -1,10 +1,12 @@
 import { EdgeVM } from '../src'
 
 describe('process listeners', () => {
-  it.each([
+  const events = [
     ['error', 'uncaughtException'],
     ['unhandledrejection', 'unhandledRejection'],
-  ] as const)('detaches %s only after the last removal', (type, event) => {
+  ] as const
+
+  it.each(events)('detaches %s only after the last removal', (type, event) => {
     const runtime = new EdgeVM()
     const original = process.listeners(event)
     runtime.evaluate(`
@@ -26,4 +28,32 @@ describe('process listeners', () => {
       expect(process.listeners(event)).toEqual(original)
     }
   })
+
+  it.each(events)(
+    'keeps the active %s callbacks when an older VM removes its listeners',
+    (type, event) => {
+      const original = process.listeners(event)
+      const older = new EdgeVM()
+      const active = new EdgeVM()
+      const first = jest.fn()
+      const second = jest.fn()
+      const current = jest.fn()
+      older.context.addEventListener(type, first)
+      older.context.addEventListener(type, second)
+      active.context.addEventListener(type, current)
+
+      for (const handler of [first, second]) {
+        older.context.removeEventListener(type, handler)
+        const added = process
+          .listeners(event)
+          .filter((fn) => !original.includes(fn))
+        expect(added).toHaveLength(1)
+        added[0](new Error('test'), Promise.resolve())
+      }
+      expect(current).toHaveBeenCalledTimes(2)
+      expect(second).not.toHaveBeenCalled()
+      active.context.removeEventListener(type, current)
+      expect(process.listeners(event)).toEqual(original)
+    },
+  )
 })

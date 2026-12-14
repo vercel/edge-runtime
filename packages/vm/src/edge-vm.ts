@@ -154,7 +154,15 @@ function invokeErrorHandlers(error: Error) {
   uncaughtExceptionHandlers?.forEach((handler) => handler(error))
 }
 
-function registerUnhandledRejectionHandlers(handlers?: RejectionHandler[]) {
+// Registration selects the active list. A removal can only replace the
+// list it filtered, since another VM may have registered in the meantime.
+type HandlerUpdate<T> = { handlers?: T[]; previous?: T[] }
+
+function registerUnhandledRejectionHandlers({
+  handlers,
+  previous,
+}: HandlerUpdate<RejectionHandler>) {
+  if (previous && previous !== unhandledRejectionHandlers) return
   if (handlers && !unhandledRejectionHandlers) {
     process.on('unhandledRejection', invokeRejectionHandlers)
   } else if (!handlers && unhandledRejectionHandlers) {
@@ -163,7 +171,11 @@ function registerUnhandledRejectionHandlers(handlers?: RejectionHandler[]) {
   unhandledRejectionHandlers = handlers
 }
 
-function registerUncaughtExceptionHandlers(handlers?: ErrorHandler[]) {
+function registerUncaughtExceptionHandlers({
+  handlers,
+  previous,
+}: HandlerUpdate<ErrorHandler>) {
+  if (previous && previous !== uncaughtExceptionHandlers) return
   if (handlers && !uncaughtExceptionHandlers) {
     process.on('uncaughtException', invokeErrorHandlers)
   } else if (!handlers && uncaughtExceptionHandlers) {
@@ -191,11 +203,11 @@ function getDefineEventListenersCode() {
     Object.defineProperty(self, '__conditionallyUpdatesHandlerList', {
       configurable: false,
       enumerable: false,
-      value: function(eventType) {
+      value: function(eventType, previous) {
         if (eventType === 'unhandledrejection') {
-          self.__onUnhandledRejectionHandlers = self.__listeners[eventType];
+          self.__onUnhandledRejectionHandlers = { handlers: self.__listeners[eventType], previous };
         } else if (eventType === 'error') {
-          self.__onErrorHandlers = self.__listeners[eventType];
+          self.__onErrorHandlers = { handlers: self.__listeners[eventType], previous };
         }
       },
       writable: false,
@@ -221,7 +233,7 @@ function getDefineEventListenersCode() {
       if (self.__listeners[eventType].length === 0) {
         delete self.__listeners[eventType];
       }
-      self.__conditionallyUpdatesHandlerList(eventType);
+      self.__conditionallyUpdatesHandlerList(eventType, handlers);
     }
   `
 }
