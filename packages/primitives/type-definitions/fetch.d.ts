@@ -11,7 +11,7 @@ export class Response extends globalThis.Response {
 export type RequestInfo = string | Request | globalThis.Request
 export type RequestInit = globalThis.RequestInit
 declare const fetchImplementation: (
-  info: RequestInfo,
+  info: RequestInfo | URL,
   init?: RequestInit,
 ) => Promise<Response>
 
