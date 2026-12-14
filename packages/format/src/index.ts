@@ -59,7 +59,9 @@ export function createFormat(opts: FormatterOptions = {}) {
       return
     const hook = value[customInspectSymbol]
     if (kind(hook, 'function')) {
-      return format(Reflect.apply(hook, value, [{ format }]))
+      const result = Reflect.apply(hook, value, [{ format }])
+      // Returning the receiver requests ordinary inspection, even for %s.
+      return result === value ? null : format(result)
     }
   }
 
@@ -80,6 +82,7 @@ export function createFormat(opts: FormatterOptions = {}) {
         case '%s': {
           const arg = args[index++]
           const custom = inspectCustom(arg)
+          if (custom === null) return formatRaw({ seen: [] }, arg, defaultDepth)
           if (custom !== undefined) {
             return custom
           } else if (isDate(arg) || isError(arg) || kind(arg, 'bigint')) {
@@ -137,7 +140,7 @@ export function createFormat(opts: FormatterOptions = {}) {
     recurseTimes: number | null | undefined,
   ): string {
     const custom = inspectCustom(value)
-    if (custom !== undefined) return custom
+    if (custom != null) return custom
 
     const formattedPrimitive = formatPrimitive(value)
     if (formattedPrimitive !== undefined) {
@@ -306,8 +309,10 @@ export function createFormat(opts: FormatterOptions = {}) {
     return reduceToSingleString(output, base, braces)
   }
 
+  const defaultDepth = 2
+
   function inspect(value: unknown, opts?: InspectOptions) {
-    opts = Object.assign({ seen: [], depth: 2 }, opts)
+    opts = Object.assign({ seen: [], depth: defaultDepth }, opts)
     return formatValue(opts as Context, value, opts.depth)
   }
 

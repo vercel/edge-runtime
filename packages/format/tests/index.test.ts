@@ -340,6 +340,27 @@ it('reads a custom inspector once per argument and preserves its receiver', () =
   expect(reads).toBe(6)
 })
 
+it('keeps ordinary formatting when an inspector returns its receiver', () => {
+  const symbol = Symbol.for('edge-runtime.inspect.custom')
+  const value = { id: 1 }
+  const date = new Date(0)
+  let calls = 0
+  for (const item of [value, date]) {
+    Object.defineProperty(item, symbol, {
+      value() {
+        calls++
+        return this
+      },
+    })
+  }
+
+  expect(format(value, 42)).toBe('{ id: 1 } 42')
+  expect(format('%O', { value })).toBe('{ value: { id: 1 } }')
+  expect(format('%s', value)).toBe('{ id: 1 }')
+  expect(format('%s', date)).toBe(date.toISOString())
+  expect(calls).toBe(4)
+})
+
 it('preserves literal percent signs in strings and custom inspector output', () => {
   const text = '%%s %%'
   const value = { [Symbol.for('edge-runtime.inspect.custom')]: () => text }
