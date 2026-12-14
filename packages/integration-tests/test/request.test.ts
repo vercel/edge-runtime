@@ -107,6 +107,29 @@ describe('Request', () => {
     expect(request).toHaveProperty('duplex', 'half')
   })
 
+  test('clones remain Requests with independent headers and bodies', async () => {
+    const request = new Request('https://example.com/', {
+      method: 'POST',
+      headers: { 'x-test': 'original' },
+      body: 'hello',
+    })
+    const copy = request.clone()
+    const nested = copy.clone()
+    expect(copy).toBeInstanceOf(Request)
+    expect(Object.getPrototypeOf(nested)).toBe(Request.prototype)
+
+    copy.headers.set('x-test', 'copy')
+    expect(request.headers.get('x-test')).toBe('original')
+    expect(nested.headers.get('x-test')).toBe('original')
+    const texts = await Promise.all([
+      request.text(),
+      copy.text(),
+      nested.text(),
+    ])
+    expect(texts).toEqual(['hello', 'hello', 'hello'])
+    expect(() => copy.clone()).toThrow()
+  })
+
   test('can be extended', async () => {
     class SubRequest extends Request {
       constructor(input: Request | string, init?: RequestInit) {

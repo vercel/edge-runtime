@@ -43,6 +43,12 @@ class Request extends undici.Request {
   constructor(input, options) {
     super(input, addDuplexToInit(options))
   }
+
+  clone() {
+    // Undici constructs its own Request when cloning. Keep its body and
+    // signal handling while returning an instance of the exported Request.
+    return Object.setPrototypeOf(super.clone(), Request.prototype)
+  }
 }
 
 /**
