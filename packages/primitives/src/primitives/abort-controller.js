@@ -1,3 +1,6 @@
+// Node schedules larger delays after just 1 ms.
+const MAX_TIMER_DELAY = 2 ** 31 - 1
+
 const kSignal = Symbol('kSignal')
 const kAborted = Symbol('kAborted')
 const kReason = Symbol('kReason')
@@ -93,8 +96,26 @@ export class AbortSignal extends EventTarget {
   }
 
   static timeout(milliseconds) {
+    // Web IDL [EnforceRange] unsigned long long.
+    const delay = Math.trunc(+milliseconds)
+    if (!Number.isSafeInteger(delay) || delay < 0) {
+      throw new TypeError('Timeout must be a non-negative safe integer')
+    }
+
     const signal = createAbortSignal()
-    setTimeout(() => {
+    const start = delay > MAX_TIMER_DELAY ? performance.now() : undefined
+
+    function schedule(remaining) {
+      const timer = setTimeout(onTimeout, Math.min(remaining, MAX_TIMER_DELAY))
+      // Match Node's AbortSignal.timeout without assuming a Node timer handle.
+      timer.unref?.()
+    }
+
+    function onTimeout() {
+      if (start !== undefined) {
+        const remaining = delay - (performance.now() - start)
+        if (remaining > 0) return schedule(Math.ceil(remaining))
+      }
       abortSignalAbort(
         signal,
         new DOMException(
@@ -102,7 +123,9 @@ export class AbortSignal extends EventTarget {
           'TimeoutError',
         ),
       )
-    }, milliseconds)
+    }
+
+    schedule(delay)
     return signal
   }
 }
