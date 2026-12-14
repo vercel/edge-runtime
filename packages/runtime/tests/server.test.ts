@@ -195,6 +195,9 @@ test('adopts follow-up waitUntil values and subscribes to a pending thenable onc
           event.waitUntil(task)
           event.waitUntil(task)
           event.waitUntil('value')
+          event.waitUntil('value')
+          event.waitUntil(0)
+          event.waitUntil(-0)
           resolve('parent')
         }
       }))
@@ -207,7 +210,9 @@ test('adopts follow-up waitUntil values and subscribes to a pending thenable onc
   expect(await response.text()).toBe('ok')
   const pending = server.waitUntil()
   runtime.evaluate('finish()')
-  await expect(pending).resolves.toEqual([['parent', 'child', 1, 'value']])
+  await expect(pending).resolves.toEqual([
+    ['parent', 'child', 1, 'value', 'value', 0, -0],
+  ])
 })
 
 test.each(['initial', 'nested', 'thenable'])(

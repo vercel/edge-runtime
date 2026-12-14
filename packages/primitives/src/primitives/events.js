@@ -14,15 +14,20 @@ export class FetchEvent extends Event {
   }
 
   waitUntil = (input) => {
-    // Promise.resolve can wrap a foreign promise. Deduplicate the input
-    // before conversion so cleanup and all observers share one subscription.
-    this.#inputs ??= new Set()
-    if (this.#inputs.has(input)) return
+    // Check identity before Promise.resolve wraps a foreign promise. Each
+    // primitive registration has its own result, even for equal values.
+    if (this.#inputs?.has(input)) return
     const promise = Promise.resolve(input)
-    this.#inputs.add(input)
+    if (
+      input !== null &&
+      (typeof input === 'object' || typeof input === 'function')
+    ) {
+      this.#inputs ??= new WeakSet()
+      this.#inputs.add(input)
+    }
     this.awaiting.add(promise)
     const cleanup = () => {
-      this.#inputs.delete(input)
+      this.#inputs?.delete(input)
       this.awaiting.delete(promise)
     }
     promise.then(cleanup, cleanup)
