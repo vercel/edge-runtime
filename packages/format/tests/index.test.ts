@@ -241,6 +241,32 @@ it('json (%j)', () => {
   })()
 })
 
+it('uses JSON array semantics for %j', () => {
+  const values = [
+    undefined,
+    Symbol('item'),
+    () => {},
+    { toJSON: () => undefined },
+  ]
+  expect(format('%j', values)).toBe('[null,null,null,null]')
+
+  const item = { toJSON: (key: string) => key }
+  expect(format('%j', [item, item])).toBe('["0","1"]')
+})
+
+it('keeps repeated array elements independent and marks cycles in %j', () => {
+  const shared = { value: 1 }
+  const values: unknown[] = [shared, shared]
+  values.push(values)
+  expect(format('%j', values)).toBe('[{"value":1},{"value":1},"[Circular]"]')
+})
+
+it('serializes shared objects in sibling branches of %j', () => {
+  const shared = { id: 1 }
+  const value = { left: [shared, shared], right: { shared } }
+  expect(format('%j', value)).toBe(JSON.stringify(value))
+})
+
 it('digit (%d)', () => {
   expect(format('%d')).toBe('%d')
   expect(format('%d', 'foo')).toBe('NaN')
@@ -464,7 +490,7 @@ it('custom inspect symbol', () => {
       `<ref *1> {\n  name: 'name',\n  a: { o: [Circular *1] },\n  b: { a: { o: [Circular *1] } },\n  c: [Circular *1]\n}`,
     )
     expect(format('%j', new Password('r0sebud'))).toBe(
-      `{"deepObject":{"name":"name","a":{"o":"[Circular]"},"b":{"a":"[Circular]"},"c":"[Circular]"}}`,
+      `{"deepObject":{"name":"name","a":{"o":"[Circular]"},"b":{"a":{"o":"[Circular]"}},"c":"[Circular]"}}`,
     )
   })()
 })

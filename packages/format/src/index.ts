@@ -565,23 +565,19 @@ function reduceToSingleString(
 }
 
 function safeStringify(input: unknown) {
-  if (Array.isArray(input)) {
-    input = input.map((element) =>
-      JSON.parse(JSON.stringify(element, makeCircularReplacer())),
-    )
-  }
-  return JSON.stringify(input, makeCircularReplacer())
-}
-
-function makeCircularReplacer() {
-  const seen = new WeakSet()
-  return (key: unknown, value: unknown) => {
+  const ancestors: object[] = []
+  return JSON.stringify(input, function (this: unknown, _key, value) {
     if (value !== null && kind(value, 'object')) {
-      if (seen.has(value)) return '[Circular]'
-      seen.add(value)
+      // The replacer's receiver is the current parent. Drop completed branches
+      // so references shared by siblings are not mistaken for cycles.
+      while (ancestors.length && ancestors[ancestors.length - 1] !== this) {
+        ancestors.pop()
+      }
+      if (ancestors.includes(value)) return '[Circular]'
+      ancestors.push(value)
     }
     return value
-  }
+  })
 }
 
 // Look up the keys of the object.
