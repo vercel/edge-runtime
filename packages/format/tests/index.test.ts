@@ -19,6 +19,38 @@ it('inspects arrays with an own keys property', () => {
   expect(format(bytes)).toBe('Uint8Array(1) [ 2, keys: [Getter] ]')
 })
 
+it('inspects a shadowed constructor as a property without calling it', () => {
+  class Scores extends Array<number> {}
+  const values = [[1], new Uint8Array([1]), new Scores(1, 2), { id: 1 }]
+  for (const value of values) {
+    Object.defineProperty(value, 'constructor', {
+      enumerable: true,
+      get() {
+        throw new Error('unexpected constructor read')
+      },
+    })
+  }
+  expect(format(values[0])).toBe('[ 1, constructor: [Getter] ]')
+  expect(format(values[1])).toBe('Uint8Array(1) [ 1, constructor: [Getter] ]')
+  expect(format(values[2])).toBe('Scores(2) [ 1, 2, constructor: [Getter] ]')
+  expect(format(values[3])).toBe('{ id: 1, constructor: [Getter] }')
+})
+
+it('uses the array type when an intermediate prototype shadows constructor', () => {
+  const prototype = Object.create(Array.prototype, {
+    constructor: {
+      get() {
+        throw new Error('unexpected inherited constructor read')
+      },
+    },
+  })
+  expect(format(Object.setPrototypeOf([1], prototype))).toBe('[ 1 ]')
+  const other = Object.create(Array.prototype, { constructor: { value: Date } })
+  expect(format(Object.setPrototypeOf([1], other))).toBe('[ 1 ]')
+  const value = Object.assign([1], { constructor: { name: 'label' } })
+  expect(format(value)).toBe("[ 1, constructor: { name: 'label' } ]")
+})
+
 it('groups array holes separately from undefined and named properties', () => {
   expect(format(Array(3))).toBe('[ <3 empty items> ]')
   const array = Object.assign(Array(4), { 1: undefined, keys: 'label' })

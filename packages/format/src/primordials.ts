@@ -73,8 +73,28 @@ export function kind(value: unknown, type: string): value is unknown {
   return typeof value === type
 }
 
-export const getConstructorName = (object: object): string | undefined =>
-  object.constructor?.name
+export function getConstructorName(value: object): string | undefined {
+  // An own constructor is data to display. Look up the type without invoking getters.
+  let prototype = ReflectGetPrototypeOf(value)
+  let seen: Set<object> | undefined
+  while (prototype && !seen?.has(prototype)) {
+    const ctor = ReflectGetOwnPropertyDescriptor(
+      prototype,
+      'constructor',
+    )?.value
+    if (
+      kind(ctor, 'function') &&
+      ReflectGetOwnPropertyDescriptor(ctor, 'prototype')?.value === prototype
+    ) {
+      const name = ReflectGetOwnPropertyDescriptor(ctor, 'name')?.value
+      if (kind(name, 'string')) return name
+    }
+    // A proxy can report a cycle. Ordinary instances return before allocating a set.
+    seen ??= new Set()
+    seen.add(prototype)
+    prototype = ReflectGetPrototypeOf(prototype)
+  }
+}
 
 export const getPrefix = (constructor: string = '', size = '') =>
   `${constructor}${size} `
