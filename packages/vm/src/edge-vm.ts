@@ -261,7 +261,7 @@ function getDispatchFetchCode() {
           headers
         });
       }
-      response.waitUntil = () => Promise.all(event.awaiting);
+      response.waitUntil = async () => event.waitForEffects();
       return response;
     }
 
