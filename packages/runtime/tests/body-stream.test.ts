@@ -175,6 +175,35 @@ describe('pipeBodyStreamToResponse', () => {
 })
 
 test.each(['iterate', 'pipe'])(
+  '%s accepts Uint8Array subclasses',
+  async (mode) => {
+    class Bytes extends Uint8Array {}
+    const chunks = [Buffer.from([0, 255]), new Bytes([42])]
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(chunk)
+        controller.close()
+      },
+    })
+
+    if (mode === 'iterate') {
+      const received = []
+      for await (const chunk of consumeUint8ArrayReadableStream(body)) {
+        received.push(chunk)
+      }
+      expect(received).toEqual(chunks)
+    } else {
+      const response = new PassThrough()
+      const received: Buffer[] = []
+      response.on('data', (chunk) => received.push(chunk))
+      await pipeBodyStreamToResponse(body, response)
+      expect(Buffer.concat(received)).toEqual(Buffer.from([0, 255, 42]))
+    }
+    expect(body.locked).toBe(false)
+  },
+)
+
+test.each(['iterate', 'pipe'])(
   '%s preserves the chunk error if cancellation fails',
   async (mode) => {
     const cancel = jest.fn(() => Promise.reject(new Error('cancel failed')))

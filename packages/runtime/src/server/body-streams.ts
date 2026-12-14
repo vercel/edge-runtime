@@ -1,3 +1,4 @@
+import { types } from 'node:util'
 import type { IncomingMessage } from 'http'
 import type { Writable } from 'stream'
 import { Readable } from 'stream'
@@ -97,9 +98,9 @@ function replaceRequestBody<T extends IncomingMessage>(
 
 function assertByteChunk(
   reader: ReadableStreamDefaultReader,
-  value: any,
+  value: unknown,
 ): asserts value is Uint8Array {
-  if (value?.constructor?.name !== 'Uint8Array') {
+  if (!types.isUint8Array(value)) {
     const error = new TypeError('This ReadableStream did not return bytes.')
     // A failed cancellation must not replace the chunk error.
     reader.cancel(error).catch(() => {})
