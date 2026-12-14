@@ -41,6 +41,13 @@ export class FetchEvent extends Event {
     return new Promise((resolve, reject) => {
       const results = []
       let pending = 0
+      let failure
+      const settle = () => {
+        if (--pending !== 0) return
+        this.#waiters.delete(track)
+        if (failure) reject(failure.error)
+        else resolve(results)
+      }
       const track = (promise) => {
         const index = results.length
         results.push(undefined)
@@ -48,14 +55,12 @@ export class FetchEvent extends Event {
         promise.then(
           (value) => {
             results[index] = value
-            if (--pending === 0) {
-              this.#waiters.delete(track)
-              resolve(results)
-            }
+            settle()
           },
           (error) => {
-            this.#waiters.delete(track)
-            reject(error)
+            // Siblings can still register work after the first failure.
+            failure ??= { error }
+            settle()
           },
         )
       }

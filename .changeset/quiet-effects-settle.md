@@ -9,3 +9,5 @@ Prevent cleanup of rejected `waitUntil()` tasks from creating additional unhandl
 Include in-flight requests when the server waits for background work or closes. Include follow-up tasks registered while earlier work is pending.
 
 Share one subscription per pending thenable across `waitUntil()` observers while preserving repeated primitive values in the results.
+
+Wait for remaining background tasks before reporting a failure from `waitUntil()`. Also wait for the HTTP server to finish closing before `close()` rejects.

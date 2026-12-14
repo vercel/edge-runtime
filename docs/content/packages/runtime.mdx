@@ -107,7 +107,7 @@ Waits for background work registered with `event.waitUntil()` and returns the re
 
 Waits for all the current effects and closes the server.
 
-If you call **.close**, it will implicitly call **.waitUntil**.
+If an effect fails, **.waitUntil** waits for the remaining work before rejecting. **.close** also waits for the HTTP server to close before reporting the failure.
 
 ### createHandler([options])
 

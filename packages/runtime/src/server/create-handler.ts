@@ -90,7 +90,7 @@ export function createHandler<T extends EdgeContext>(options: Options<T>) {
       }
     },
 
-    waitUntil: () => Promise.all(awaiting),
+    waitUntil: () => waitForAll([...awaiting]),
   }
 }
 
@@ -128,4 +128,15 @@ function toNodeHeaders(headers?: Headers): NodeHeaders {
     }
   }
   return result
+}
+
+// Preserve the first rejection but keep the same snapshot alive until all
+// its tasks settle. The live set can change while we wait.
+export async function waitForAll<T>(tasks: Promise<T>[]) {
+  try {
+    return await Promise.all(tasks)
+  } catch (error) {
+    await Promise.allSettled(tasks)
+    throw error
+  }
 }
