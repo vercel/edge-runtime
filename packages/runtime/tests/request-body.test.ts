@@ -3,7 +3,7 @@ import { once } from 'node:events'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { EdgeRuntime } from '../src/edge-runtime'
-import { createHandler } from '../src/server'
+import { createHandler, runServer } from '../src/server'
 
 test('preserves request bytes when middleware sets a stream encoding', async () => {
   const runtime = new EdgeRuntime()
@@ -31,5 +31,26 @@ test('preserves request bytes when middleware sets a stream encoding', async () 
     const closed = once(server, 'close')
     server.close()
     await closed
+  }
+})
+
+test('can await request body cancellation before responding', async () => {
+  const runtime = new EdgeRuntime()
+  runtime.evaluate(`
+    addEventListener('fetch', event => {
+      event.respondWith(event.request.body.cancel().then(() => new Response('done')))
+    })
+  `)
+  const server = await runServer({ runtime, host: '127.0.0.1' })
+  try {
+    const response = await fetch(server.url, {
+      method: 'POST',
+      headers: { connection: 'close' },
+      body: 'ignored',
+      signal: AbortSignal.timeout(2000),
+    })
+    expect(await response.text()).toBe('done')
+  } finally {
+    await server.close()
   }
 })
