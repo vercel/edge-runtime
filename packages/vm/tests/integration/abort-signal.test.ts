@@ -52,12 +52,18 @@ test('recognizes signals from requests and clones in the VM', () => {
   expect({ aborted: true, reason }).not.toBeInstanceOf(AbortSignal)
 })
 
-test('composes Edge and native signals and keeps the first reason', () => {
+test('supports signal composition when available on the host', () => {
   const edge = new EdgeVM().context
   const controller = new edge.AbortController()
+  expect(controller.signal).toBeInstanceOf(AbortSignal)
+  if (typeof AbortSignal.any !== 'function') {
+    expect(edge.AbortSignal.any).toBeUndefined()
+    return
+  }
+  if (!edge.AbortSignal.any) throw new Error('Expected native AbortSignal.any')
+
   const native = new AbortController()
   const combined = edge.AbortSignal.any([native.signal, controller.signal])
-  expect(controller.signal).toBeInstanceOf(AbortSignal)
   expect(combined).toBeInstanceOf(edge.AbortSignal)
   expect(combined.aborted).toBe(false)
 

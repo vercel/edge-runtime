@@ -6,4 +6,4 @@ Export the `AbortController`, `AbortSignal`, and `DOMException` instance types f
 
 Recognize native signals from requests and their clones in `instanceof AbortSignal` checks.
 
-Use native cancellation state so Edge and Node signals can be composed with `AbortSignal.any()`.
+Use native cancellation state so Edge and Node signals can be composed on hosts that provide `AbortSignal.any()`. Check that the method exists before calling it on older Node versions.

@@ -21,8 +21,8 @@ declare const AbortSignal: (abstract new () => AbortSignal) & {
   readonly prototype: AbortSignal
   /** Returns a signal that aborts with a TimeoutError after the given delay. */
   timeout(milliseconds: number): AbortSignal
-  /** Returns a signal that follows the first input to abort. */
-  any(signals: globalThis.AbortSignal[]): AbortSignal
+  /** Follows the first input to abort when the host implements composition. */
+  any?(signals: globalThis.AbortSignal[]): AbortSignal
   /** Returns a signal aborted with the supplied reason or a default AbortError. */
   abort(reason?: unknown): AbortSignal
 }
