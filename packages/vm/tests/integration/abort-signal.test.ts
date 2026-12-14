@@ -15,7 +15,18 @@ test('AbortSignal.abort retains the supplied reason', () => {
 
 test('AbortSignal instances come from controllers or static methods', () => {
   const { AbortController, AbortSignal } = new EdgeVM().context
-  const signal: Signal = new AbortController().signal
+  const controller = new AbortController()
+  const signal: Signal = controller.signal
+  const reason = { code: 42 }
+  controller.abort(reason)
+  expect(signal.reason).toBe(reason)
+  let thrown: unknown
+  try {
+    signal.throwIfAborted()
+  } catch (error) {
+    thrown = error
+  }
+  expect(thrown).toBe(reason)
   const aborted: InstanceType<typeof AbortSignal> = AbortSignal.abort()
   expect(aborted.aborted).toBe(true)
   expect(signal).toBeInstanceOf(AbortSignal)

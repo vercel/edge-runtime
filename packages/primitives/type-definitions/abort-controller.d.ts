@@ -1,8 +1,16 @@
-declare const AbortControllerConstructor: typeof AbortController
+declare class AbortController {
+  readonly signal: AbortSignal
+  abort(reason?: unknown): void
+}
 
 declare const DOMExceptionConstructor: typeof DOMException
 
-type AbortSignal = globalThis.AbortSignal
+// Early Node 18 declarations only include aborted. Retain the host's event
+// types while exposing the reason and method implemented by the runtime.
+type AbortSignal = globalThis.AbortSignal & {
+  readonly reason: unknown
+  throwIfAborted(): void
+}
 
 // Support instanceof narrowing without exposing the illegal constructor.
 declare const AbortSignal: (abstract new () => AbortSignal) & {
@@ -13,8 +21,4 @@ declare const AbortSignal: (abstract new () => AbortSignal) & {
   abort(reason?: unknown): AbortSignal
 }
 
-export {
-  AbortControllerConstructor as AbortController,
-  DOMExceptionConstructor as DOMException,
-  AbortSignal,
-}
+export { AbortController, DOMExceptionConstructor as DOMException, AbortSignal }
