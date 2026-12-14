@@ -1,6 +1,9 @@
-import { fetch, Request, Response, URL } from '..'
+import { fetch, Request, Response, URL, URLSearchParams } from '..'
+import type { URL as EdgeURL, URLSearchParams as Params } from '..'
 
-const url = new URL('https://example.com/')
+const url: EdgeURL = new URL('https://example.com/')
+const params: Params = new URLSearchParams(url.searchParams)
+url.search = params.toString()
 const response: Promise<Response> = fetch(url)
 fetch(url.href)
 fetch(new Request(url))
