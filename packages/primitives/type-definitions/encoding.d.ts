@@ -1,7 +1,7 @@
-export type TextEncoder = globalThis.TextEncoder
+export type TextEncoder = InstanceType<typeof globalThis.TextEncoder>
 export declare const TextEncoder: typeof globalThis.TextEncoder
 
-export type TextDecoder = globalThis.TextDecoder
+export type TextDecoder = InstanceType<typeof globalThis.TextDecoder>
 export declare const TextDecoder: typeof globalThis.TextDecoder
 
 declare const _atob: typeof atob

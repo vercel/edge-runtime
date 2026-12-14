@@ -2,6 +2,10 @@ import * as Edge from '..'
 
 const textEncoder: Edge.TextEncoder = new Edge.TextEncoder()
 const textDecoder: Edge.TextDecoder = new Edge.TextDecoder()
+// @ts-expect-error TextEncoder accepts strings.
+textEncoder.encode(42)
+// @ts-expect-error TextDecoder accepts bytes.
+textDecoder.decode('hello')
 const source: Edge.ReadableStream<string> = new Edge.ReadableStream<string>({
   start(controller) {
     controller.enqueue(textDecoder.decode(textEncoder.encode('hello')))
