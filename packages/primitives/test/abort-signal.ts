@@ -11,6 +11,8 @@ const name: string = exception.name
 AbortSignal.abort(exception)
 
 const signal: Signal = AbortSignal.abort({ code: 42 })
+declare const nativeSignal: globalThis.AbortSignal
+const combined: Signal = AbortSignal.any([signal, nativeSignal])
 const timeout: Signal = AbortSignal.timeout(10)
 
 declare const value: unknown
