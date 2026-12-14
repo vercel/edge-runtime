@@ -1,6 +1,13 @@
 import * as Edge from '..'
 
-const source: Edge.ReadableStream<string> = new Edge.ReadableStream<string>()
+const textEncoder: Edge.TextEncoder = new Edge.TextEncoder()
+const textDecoder: Edge.TextDecoder = new Edge.TextDecoder()
+const source: Edge.ReadableStream<string> = new Edge.ReadableStream<string>({
+  start(controller) {
+    controller.enqueue(textDecoder.decode(textEncoder.encode('hello')))
+    controller.close()
+  },
+})
 const encoder: Edge.TextEncoderStream = new Edge.TextEncoderStream()
 const decoder: Edge.TextDecoderStream = new Edge.TextDecoderStream()
 const zip: Edge.CompressionStream = new Edge.CompressionStream('gzip')
