@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm'
 import { createFormat } from '../dist'
 
 const format = createFormat()
@@ -111,6 +112,19 @@ it('keeps visible and hidden symbol properties on arrays', () => {
     expect(format('%o', value)).toContain('[Symbol(hidden)]: 2')
   }
 })
+
+it('recognizes typed arrays with custom tags across realms', () => {
+  const bytes = runInNewContext('new Uint8Array([42])')
+  Object.defineProperty(bytes, Symbol.toStringTag, { value: 'Bytes' })
+  expect(format(bytes)).toBe('Uint8Array(1) [ 42 ]')
+})
+
+if ('Float16Array' in globalThis) {
+  it('formats half-precision arrays with their length and signed zero', () => {
+    const values = runInNewContext('new Float16Array([1.5, -0])')
+    expect(format(values)).toBe('Float16Array(2) [ 1.5, -0 ]')
+  })
+}
 
 it('keeps negative zero when inspecting floating-point array elements', () => {
   expect(format(new Float32Array([-0]))).toBe('Float32Array(1) [ -0 ]')

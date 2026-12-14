@@ -1,6 +1,6 @@
 export const ReflectGetOwnPropertyDescriptor = Reflect.getOwnPropertyDescriptor
 
-function GetOwnGetter(target: object, key: string) {
+function GetOwnGetter(target: object, key: PropertyKey) {
   const descriptor = ReflectGetOwnPropertyDescriptor(target, key)
   return descriptor ? descriptor.get : undefined
 }
@@ -17,7 +17,6 @@ export const ObjectGetOwnPropertySymbols = Object.getOwnPropertySymbols
 export const ObjectKeys = Object.keys
 export const ObjectPrototypePropertyIsEnumerable =
   Object.prototype.propertyIsEnumerable
-export const ObjectPrototypeToString = Object.prototype.toString
 export const MapPrototypeGetSize = GetOwnGetter(Map.prototype, 'size')!
 export const SetPrototypeGetSize = GetOwnGetter(Set.prototype, 'size')!
 export const StringPrototypeIncludes = String.prototype.includes
@@ -28,36 +27,20 @@ export const TypedArrayPrototypeGetLength = GetOwnGetter(
   'length',
 )!
 
-export type TypedArray =
-  | BigInt64Array
-  | BigUint64Array
-  | Float32Array
-  | Float64Array
-  | Int8Array
-  | Int16Array
-  | Int32Array
-  | Uint8Array
-  | Uint8ClampedArray
-  | Uint16Array
-  | Uint32Array
+export type TypedArray = ArrayBufferView &
+  ArrayLike<number | bigint> & {
+    readonly BYTES_PER_ELEMENT: number
+  }
 
-const typedArrayStrings = new Set([
-  '[object BigInt64Array]',
-  '[object BigUint64Array]',
-  '[object Float32Array]',
-  '[object Float64Array]',
-  '[object Int8Array]',
-  '[object Int16Array]',
-  '[object Int32Array]',
-  '[object Uint8Array]',
-  '[object Uint8ClampedArray]',
-  '[object Uint16Array]',
-  '[object Uint32Array]',
-])
+// The intrinsic getter recognizes typed arrays across realms, regardless of
+// their own toStringTag, and returns undefined for other views like DataView.
+const TypedArrayPrototypeGetTag = GetOwnGetter(
+  (TypedArray as any).prototype,
+  Symbol.toStringTag,
+)!
 
 export const isTypedArray = (value: unknown): value is TypedArray =>
-  kind(value, 'object') &&
-  typedArrayStrings.has(ObjectPrototypeToString.call(value))
+  TypedArrayPrototypeGetTag.call(value) !== undefined
 
 export function kind(value: unknown, type: 'bigint'): value is bigint
 export function kind(value: unknown, type: 'boolean'): value is boolean
