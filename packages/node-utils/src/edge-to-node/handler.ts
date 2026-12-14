@@ -38,6 +38,11 @@ function toServerResponse(
   webResponse: Response | null | undefined,
   serverResponse: ServerResponse,
 ) {
+  // An async handler can resolve after the response has already closed.
+  if (serverResponse.destroyed || serverResponse.writableEnded) {
+    webResponse?.body?.cancel().catch(() => {})
+    return
+  }
   if (!webResponse) {
     serverResponse.end()
     return
@@ -53,5 +58,8 @@ function toServerResponse(
     serverResponse.end()
     return
   }
-  toToReadable(webResponse.body).pipe(serverResponse)
+  const source = toToReadable(webResponse.body)
+  // pipe() unpipes a closed destination but leaves the Web reader running.
+  serverResponse.once('close', () => source.destroy())
+  source.pipe(serverResponse)
 }
