@@ -4,7 +4,7 @@ The **@edge-runtime/primitives** package contains all the Web Standard APIs that
 
 These APIs are a subset of modern browser APIs (such as `fetch`, `URLPattern`, `structuredClone`, etc).
 
-See full list is available at [Edge Runtime APIs](/features/available-apis).
+See the full list of [Edge Runtime APIs](/features/available-apis).
 
 ## Installation
 
@@ -16,7 +16,16 @@ This package includes built-in TypeScript support.
 
 ## Usage
 
-The **@edge-runtime/primitives** package exports a context containing all the web primitives:
+In a native ES module, import the primitives you need by name.
+
+```js
+import { Request, Response } from '@edge-runtime/primitives'
+
+const request = new Request('https://example.org/')
+const response = new Response(request.url)
+```
+
+The default export contains all the primitives. Its constructors are the same objects you get from named imports.
 
 ```js
 import primitives from '@edge-runtime/primitives'
@@ -36,13 +45,4 @@ console.log(primitives)
 //   TextDecoderStream: [Getter],
 //   …
 // }
-```
-
-Native ES modules can also import individual primitives. Named imports use the same constructors as the default export.
-
-```js
-import { Request, Response } from '@edge-runtime/primitives'
-
-const request = new Request('https://example.org/')
-const response = new Response(request.url)
 ```
