@@ -1,5 +1,5 @@
-declare const TextDecoderStreamConstructor: typeof TextDecoderStream
-declare const TextEncoderStreamConstructor: typeof TextEncoderStream
+export type TextDecoderStream = globalThis.TextDecoderStream
+export declare const TextDecoderStream: typeof globalThis.TextDecoderStream
 
-export { TextDecoderStreamConstructor as TextDecoderStream }
-export { TextEncoderStreamConstructor as TextEncoderStream }
+export type TextEncoderStream = globalThis.TextEncoderStream
+export declare const TextEncoderStream: typeof globalThis.TextEncoderStream
