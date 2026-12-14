@@ -29,7 +29,7 @@ expect.extend({
       }
     }
     const json = await actual.clone().json()
-    const pass = this.equals(json, body)
+    const pass = this.equals(json, body, this.customTesters)
     return {
       message: () =>
         `expected JSON body ${this.utils.printReceived(json)} ${pass ? 'not ' : ''}to be ${this.utils.printExpected(body)}`,
@@ -39,7 +39,7 @@ expect.extend({
   async toHaveTextBody(actual, body: string) {
     assertRequestOrResponse(actual)
     const text = await actual.clone().text()
-    const pass = this.equals(text, body)
+    const pass = this.equals(text, body, this.customTesters)
     if (pass) {
       return {
         message: () => `expected ${text} not to be ${body}`,

@@ -5,3 +5,5 @@
 Match the `application/json` media type case-insensitively in `toHaveJSONBody`, ignore parameters and use Jest to display JSON values and nested matchers in failed assertions.
 
 Type `toHaveJSONBody` and `toHaveTextBody` assertions as returning `Promise<void>` so callers can await or return them.
+
+Respect Jest custom equality testers when comparing JSON and text bodies.
