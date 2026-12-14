@@ -23,13 +23,6 @@ export interface EdgeVMOptions<T extends EdgeContext> {
   initialCode?: string
 }
 
-/**
- * Store handlers that the user defined from code so that we can invoke them
- * from the Node.js realm.
- */
-let unhandledRejectionHandlers: RejectionHandler[] | undefined
-let uncaughtExceptionHandlers: ErrorHandler[] | undefined
-
 export class EdgeVM<T extends EdgeContext = EdgeContext> extends VM<T> {
   public readonly dispatchFetch: DispatchFetch
 
@@ -44,23 +37,23 @@ export class EdgeVM<T extends EdgeContext = EdgeContext> extends VM<T> {
     })
 
     Object.defineProperty(this.context, '__onUnhandledRejectionHandlers', {
-      set: registerUnhandledRejectionHandlers,
+      set: rejectionHandlers.update,
       configurable: false,
       enumerable: false,
     })
     Object.defineProperty(this, '__rejectionHandlers', {
-      get: () => unhandledRejectionHandlers,
+      get: () => rejectionHandlers.current,
       configurable: false,
       enumerable: false,
     })
 
     Object.defineProperty(this.context, '__onErrorHandlers', {
-      set: registerUncaughtExceptionHandlers,
+      set: errorHandlers.update,
       configurable: false,
       enumerable: false,
     })
     Object.defineProperty(this, '__errorHandlers', {
-      get: () => uncaughtExceptionHandlers,
+      get: () => errorHandlers.current,
       configurable: false,
       enumerable: false,
     })
@@ -147,41 +140,56 @@ function patchInstanceOf(item: string, ctx: any) {
 // Keep stable callbacks so the last removal restores Node's default behavior.
 // A callback may still be in an in-progress emission after it is detached.
 function invokeRejectionHandlers(reason: unknown, promise: Promise<unknown>) {
-  unhandledRejectionHandlers?.forEach((handler) => handler({ reason, promise }))
+  rejectionHandlers.current?.forEach((handler) => handler({ reason, promise }))
 }
 
 function invokeErrorHandlers(error: Error) {
-  uncaughtExceptionHandlers?.forEach((handler) => handler(error))
+  errorHandlers.current?.forEach((handler) => handler(error))
 }
 
-// Registration selects the active list. A removal can only replace the
-// list it filtered, since another VM may have registered in the meantime.
+const rejectionHandlers = createHandlerRegistration<RejectionHandler>(
+  () => process.on('unhandledRejection', invokeRejectionHandlers),
+  () => process.off('unhandledRejection', invokeRejectionHandlers),
+)
+const errorHandlers = createHandlerRegistration<ErrorHandler>(
+  () => process.on('uncaughtException', invokeErrorHandlers),
+  () => process.off('uncaughtException', invokeErrorHandlers),
+)
+
 type HandlerUpdate<T> = { handlers?: T[]; previous?: T[] }
 
-function registerUnhandledRejectionHandlers({
-  handlers,
-  previous,
-}: HandlerUpdate<RejectionHandler>) {
-  if (previous && previous !== unhandledRejectionHandlers) return
-  if (handlers && !unhandledRejectionHandlers) {
-    process.on('unhandledRejection', invokeRejectionHandlers)
-  } else if (!handlers && unhandledRejectionHandlers) {
-    process.off('unhandledRejection', invokeRejectionHandlers)
-  }
-  unhandledRejectionHandlers = handlers
-}
+function createHandlerRegistration<T>(attach: () => void, detach: () => void) {
+  let current: T[] | undefined
+  let attached = false
+  let syncing = false
 
-function registerUncaughtExceptionHandlers({
-  handlers,
-  previous,
-}: HandlerUpdate<ErrorHandler>) {
-  if (previous && previous !== uncaughtExceptionHandlers) return
-  if (handlers && !uncaughtExceptionHandlers) {
-    process.on('uncaughtException', invokeErrorHandlers)
-  } else if (!handlers && uncaughtExceptionHandlers) {
-    process.off('uncaughtException', invokeErrorHandlers)
+  return {
+    get current() {
+      return current
+    },
+    update({ handlers, previous }: HandlerUpdate<T>) {
+      // A removal can only replace the list it filtered.
+      if (previous && previous !== current) return
+      current = handlers
+      if (syncing) return
+
+      // Node's listener hooks can update the active list synchronously.
+      syncing = true
+      try {
+        while (attached !== Boolean(current)) {
+          if (attached) {
+            attached = false
+            detach()
+          } else {
+            attach()
+            attached = true
+          }
+        }
+      } finally {
+        syncing = false
+      }
+    },
   }
-  uncaughtExceptionHandlers = handlers
 }
 
 /**

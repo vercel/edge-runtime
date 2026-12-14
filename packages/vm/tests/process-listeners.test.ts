@@ -56,4 +56,47 @@ describe('process listeners', () => {
       expect(process.listeners(event)).toEqual(original)
     },
   )
+
+  it.each(
+    events.flatMap(([type, event]) =>
+      (['newListener', 'removeListener'] as const).map(
+        (hook) => [type, event, hook] as const,
+      ),
+    ),
+  )(
+    'keeps the latest %s handler registered during %s through the %s hook',
+    (type, event, hook) => {
+      const original = process.listeners(event)
+      const older = new EdgeVM()
+      const active = new EdgeVM()
+      const first = jest.fn()
+      const current = jest.fn()
+      function registerCurrent(name: string | symbol) {
+        if (name !== event) return
+        process.off(hook, registerCurrent)
+        active.context.addEventListener(type, current)
+      }
+
+      process.on(hook, registerCurrent)
+      try {
+        older.context.addEventListener(type, first)
+        if (hook === 'removeListener') {
+          older.context.removeEventListener(type, first)
+        }
+
+        const added = process
+          .listeners(event)
+          .filter((fn) => !original.includes(fn))
+        expect(added).toHaveLength(1)
+        added[0](new Error('test'), Promise.resolve())
+        expect(current).toHaveBeenCalledTimes(1)
+        expect(first).not.toHaveBeenCalled()
+      } finally {
+        process.off(hook, registerCurrent)
+        older.context.removeEventListener(type, first)
+        active.context.removeEventListener(type, current)
+      }
+      expect(process.listeners(event)).toEqual(original)
+    },
+  )
 })
