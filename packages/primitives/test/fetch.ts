@@ -1,8 +1,18 @@
-import { fetch, Request, Response, URL, URLSearchParams } from '..'
-import type { URL as EdgeURL, URLSearchParams as Params } from '..'
+import {
+  Blob as EdgeBlob,
+  fetch,
+  File as EdgeFile,
+  FormData as EdgeFormData,
+  Headers as EdgeHeaders,
+  Request,
+  Response,
+  URL as EdgeURL,
+  URLSearchParams as Params,
+  WebSocket as EdgeWebSocket,
+} from '..'
 
-const url: EdgeURL = new URL('https://example.com/')
-const params: Params = new URLSearchParams(url.searchParams)
+const url: EdgeURL = new EdgeURL('https://example.com/')
+const params: Params = new Params(url.searchParams)
 url.search = params.toString()
 const response: Promise<Response> = fetch(url)
 fetch(url.href)
@@ -19,3 +29,14 @@ fetch(url, { duplex: 'full' })
 
 // @ts-expect-error A URL-shaped object is not a URL.
 fetch({ href: url.href })
+
+const headers: EdgeHeaders = new EdgeHeaders()
+const body: EdgeFormData = new EdgeFormData()
+const blob: EdgeBlob = new EdgeBlob(['hello'])
+const file: EdgeFile = new EdgeFile([blob], 'hello.txt')
+body.append('file', file)
+fetch(url, { method: 'POST', headers, body })
+
+declare const socket: EdgeWebSocket
+const state: number = socket.readyState
+const open: number = EdgeWebSocket.OPEN

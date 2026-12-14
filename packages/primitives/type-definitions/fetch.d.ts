@@ -17,13 +17,17 @@ declare const fetchImplementation: (
   init?: RequestInit,
 ) => Promise<Response>
 
-declare const FileConstructor: typeof File
-declare const FormDataConstructor: typeof FormData
-declare const WebSocketConstructor: typeof WebSocket
-declare const HeadersConstructor: typeof Headers
+type _File = File
+declare const _File: typeof File
+type _FormData = FormData
+declare const _FormData: typeof FormData
+type _WebSocket = WebSocket
+declare const _WebSocket: typeof WebSocket
+type _Headers = Headers
+declare const _Headers: typeof Headers
 
-export { HeadersConstructor as Headers }
+export { _Headers as Headers }
 export { fetchImplementation as fetch }
-export { FileConstructor as File }
-export { FormDataConstructor as FormData }
-export { WebSocketConstructor as WebSocket }
+export { _File as File }
+export { _FormData as FormData }
+export { _WebSocket as WebSocket }
