@@ -183,12 +183,13 @@ export function createFormat(opts: FormatterOptions = {}) {
           constructor !== 'Array'
             ? getPrefix(constructor, `(${value.length})`)
             : ''
-        keys = getArrayKeys(value, value.length, ctx.showHidden)
+        const indices: string[] = []
+        keys = getArrayKeys(value, value.length, ctx.showHidden, indices)
         braces = [`${prefix}[`, ']']
         if (value.length === 0 && keys.length === 0) {
           return `${braces[0]}]`
         }
-        formatter = formatArray
+        formatter = formatArray.bind(null, indices)
       } else if (isSet(value)) {
         const size = SetPrototypeGetSize.call(value)
         const prefix = getPrefix(constructor, `(${size})`)
@@ -348,6 +349,7 @@ export function createFormat(opts: FormatterOptions = {}) {
   }
 
   function formatArray(
+    indices: string[],
     ctx: Context,
     value: unknown[],
     recurseTimes: number | null | undefined,
@@ -355,25 +357,24 @@ export function createFormat(opts: FormatterOptions = {}) {
   ) {
     const output: string[] = []
 
-    let holes = 0
-    for (let index = 0; index < value.length; ++index) {
-      const key = String(index)
-      const present = Object.prototype.hasOwnProperty.call(value, key)
-      if (!present) {
-        ++holes
-        if (index + 1 < value.length) continue
-      }
-
-      if (holes > 0) {
-        output.push(`<${holes} empty item${holes === 1 ? '' : 's'}>`)
-        holes = 0
-      }
-      if (present) {
-        output.push(
-          formatProperty(ctx, value, recurseTimes, visibleKeys, key, true),
-        )
+    function appendHoles(count: number) {
+      if (count > 0) {
+        output.push(`<${count} empty item${count === 1 ? '' : 's'}>`)
       }
     }
+
+    // A proxy can return index keys out of order.
+    indices.sort((a, b) => Number(a) - Number(b))
+    let next = 0
+    for (const key of indices) {
+      const index = Number(key)
+      appendHoles(index - next)
+      output.push(
+        formatProperty(ctx, value, recurseTimes, visibleKeys, key, true),
+      )
+      next = index + 1
+    }
+    appendHoles(value.length - next)
 
     return output
   }
@@ -587,17 +588,23 @@ function getArrayKeys(
   value: unknown[] | TypedArray,
   length: number,
   showHidden?: boolean,
+  indices?: string[],
 ) {
-  return getKeys(value, showHidden).filter((key) => {
-    if (typeof key === 'symbol') return true
-    // Only canonical indices are formatted separately. Keep names like "01".
-    const index = Number(key)
-    return !(
-      Number.isInteger(index) &&
-      index >= 0 &&
-      index < length &&
-      String(index) === key
-    )
+  // Arrays render even non-enumerable elements. Typed arrays are always dense.
+  return getKeys(value, true).filter((key) => {
+    if (typeof key === 'string') {
+      const index = Number(key)
+      if (
+        Number.isInteger(index) &&
+        index >= 0 &&
+        index < length &&
+        String(index) === key
+      ) {
+        indices?.push(key)
+        return false
+      }
+    }
+    return showHidden || ObjectPrototypePropertyIsEnumerable.call(value, key)
   })
 }
 

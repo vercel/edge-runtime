@@ -27,6 +27,22 @@ it('groups array holes separately from undefined and named properties', () => {
   )
 })
 
+it('skips sparse ranges without checking each absent index', () => {
+  const array = Array(10000)
+  array[0] = 1
+  Object.defineProperty(array, 9998, { value: 42 })
+  let checks = 0
+  const value = new Proxy(array, {
+    ownKeys: (target) => Reflect.ownKeys(target).reverse(),
+    getOwnPropertyDescriptor(target, key) {
+      checks++
+      return Reflect.getOwnPropertyDescriptor(target, key)
+    },
+  })
+  expect(format(value)).toBe('[ 1, <9997 empty items>, 42, <1 empty item> ]')
+  expect(checks).toBeLessThan(10)
+})
+
 it('keeps visible and hidden symbol properties on arrays', () => {
   for (const value of [Array(2), new Uint8Array(2)]) {
     Object.defineProperty(value, Symbol('visible'), {
