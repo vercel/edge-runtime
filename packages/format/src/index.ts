@@ -195,6 +195,14 @@ export function createFormat(opts: FormatterOptions = {}) {
           return `${braces[0]}]`
         }
         formatter = formatArray.bind(null, indices)
+      } else if (isTypedArray(value)) {
+        // Check the native array brand before Set and Map read Symbol.toStringTag.
+        const size = TypedArrayPrototypeGetLength.call(value)
+        keys = getArrayKeys(value, size, ctx.showHidden)
+        const prefix = getPrefix(constructor, `(${size})`)
+        braces = [`${prefix}[`, ']']
+        if (size === 0 && keys.length === 0) return `${braces[0]}]`
+        formatter = formatTypedArray.bind(null, size)
       } else if (isSet(value)) {
         const size = SetPrototypeGetSize.call(value)
         const prefix = getPrefix(constructor, `(${size})`)
@@ -213,13 +221,6 @@ export function createFormat(opts: FormatterOptions = {}) {
           return `${prefix}{}`
         }
         braces = [`${prefix}{`, '}']
-      } else if (isTypedArray(value)) {
-        const size = TypedArrayPrototypeGetLength.call(value)
-        keys = getArrayKeys(value, size, ctx.showHidden)
-        const prefix = getPrefix(constructor, `(${size})`)
-        braces = [`${prefix}[`, ']']
-        if (size === 0 && keys.length === 0) return `${braces[0]}]`
-        formatter = formatTypedArray.bind(null, size)
       } else {
         noIterator = true
       }

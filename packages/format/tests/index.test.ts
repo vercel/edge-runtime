@@ -119,6 +119,27 @@ it('recognizes typed arrays with custom tags across realms', () => {
   expect(format(bytes)).toBe('Uint8Array(1) [ 42 ]')
 })
 
+it('inspects typed arrays before consulting collection tags', () => {
+  for (const tag of ['Set', 'Map']) {
+    const bytes = Object.defineProperty(
+      new Uint8Array([5]),
+      Symbol.toStringTag,
+      {
+        value: tag,
+      },
+    )
+    expect(format(bytes)).toBe('Uint8Array(1) [ 5 ]')
+  }
+
+  const bytes = Object.defineProperty(new Uint8Array([5]), Symbol.toStringTag, {
+    get() {
+      throw new Error('unexpected tag read')
+    },
+  })
+  expect(format('%O', bytes)).toBe('Uint8Array(1) [ 5 ]')
+  expect(format('%o', bytes)).toContain('[Getter]')
+})
+
 if ('Float16Array' in globalThis) {
   it('formats half-precision arrays with their length and signed zero', () => {
     const values = runInNewContext('new Float16Array([1.5, -0])')
