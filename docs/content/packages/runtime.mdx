@@ -101,7 +101,7 @@ The server URLs.
 
 ##### waitUntil: () => Promise\<any[]>
 
-Waits for all current effects returning their result.
+Waits for background work registered with `event.waitUntil()` and returns the results grouped by request. For requests still being handled, the server waits for their responses to determine which tasks are pending.
 
 ##### close: () => Promise\<void>
 

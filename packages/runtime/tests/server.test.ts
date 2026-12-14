@@ -161,6 +161,28 @@ test('allows to wait for effects created with waitUntil', async () => {
   expect(resolved).toContain('done')
 })
 
+test('includes waitUntil effects before the handler returns its response', async () => {
+  const runtime = new EdgeRuntime()
+  runtime.evaluate(`
+    globalThis.started = new Promise(resolve => {
+      addEventListener('fetch', event => {
+        event.waitUntil(new Promise(done => { globalThis.finish = done }))
+        event.respondWith(new Promise(send => { globalThis.send = send }))
+        resolve()
+      })
+    })
+  `)
+
+  server = await runServer({ runtime })
+  const response = fetch(server.url)
+  await runtime.evaluate('started')
+  const pending = server.waitUntil()
+  runtime.evaluate("send(new Response('ok'))")
+  expect(await (await response).text()).toBe('ok')
+  runtime.evaluate("finish('done')")
+  await expect(pending).resolves.toEqual([['done']])
+})
+
 test('reports a rejected waitUntil effect once and clears it', async () => {
   const runtime = new EdgeRuntime()
   runtime.evaluate(`

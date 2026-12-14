@@ -43,7 +43,7 @@ export function createHandler<T extends EdgeContext>(options: Options<T>) {
               )
             : undefined
 
-        const response = await options.runtime.dispatchFetch(
+        const responsePromise = options.runtime.dispatchFetch(
           String(getURL(req)),
           {
             headers: toRequestInitHeaders(req),
@@ -52,11 +52,16 @@ export function createHandler<T extends EdgeContext>(options: Options<T>) {
           },
         )
 
-        const waitUntil = response.waitUntil()
+        // A handler can register effects before its response is ready. Include
+        // that dispatch in waitUntil() and close() snapshots taken in between.
+        const waitUntil = responsePromise.then((response) =>
+          response.waitUntil(),
+        )
         awaiting.add(waitUntil)
         const cleanup = () => awaiting.delete(waitUntil)
         waitUntil.then(cleanup, cleanup)
 
+        const response = await responsePromise
         res.statusCode = response.status
         res.statusMessage = response.statusText
 
@@ -107,7 +112,7 @@ function getURL(req: IncomingMessage) {
 function toRequestInitHeaders(req: IncomingMessage): RequestInit['headers'] {
   return Object.keys(req.headers).map((key) => {
     const value = req.headers[key]
-    return [key, Array.isArray(value) ? value.join(', ') : value ?? '']
+    return [key, Array.isArray(value) ? value.join(', ') : (value ?? '')]
   })
 }
 
