@@ -1,4 +1,4 @@
-import { createHandler, Options } from './create-handler'
+import { createHandler, Options, waitForAll } from './create-handler'
 import type { EdgeContext } from '@edge-runtime/vm'
 import listen from 'async-listen'
 import http from 'http'
@@ -35,9 +35,13 @@ export async function runServer<T extends EdgeContext>(
   const server = http.createServer(handler)
   const url = await listen(server, options)
   const closeServer = promisify(server.close.bind(server))
+  let closing: Promise<void> | undefined
   return {
     url: String(url),
-    close: () => Promise.all([waitUntil(), closeServer()]).then(() => void 0),
+    close: () =>
+      (closing ??= waitForAll<unknown>([waitUntil(), closeServer()]).then(
+        () => void 0,
+      )),
     waitUntil,
   }
 }
