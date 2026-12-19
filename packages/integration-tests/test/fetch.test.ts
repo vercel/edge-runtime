@@ -9,6 +9,7 @@ import multer from 'multer'
 import consume from 'stream/consumers'
 import { guard, isEdgeRuntime } from './test-if'
 import { Duplex } from 'stream'
+import { gzipSync } from 'zlib'
 
 /**
  * Creates a server that its .close function
@@ -108,6 +109,27 @@ describe('fetch', () => {
 
     expect(response.status).toBe(200)
     expect(text).toBe('Example Domain')
+  })
+
+  test('rejects responses with too many content-encodings', async () => {
+    const layers = 100
+    let body = Buffer.from('Example Domain')
+    for (let i = 0; i < layers; i++) body = gzipSync(body)
+
+    server = createServer(
+      async (_req: IncomingMessage, res: ServerResponse) => {
+        res.setHeader(
+          'Content-Encoding',
+          Array.from({ length: layers }, () => 'gzip').join(', '),
+        )
+        res.end(body)
+      },
+    )
+
+    const serverUrl = await listen(server)
+    await expect(
+      fetch(serverUrl).then((response) => response.arrayBuffer()),
+    ).rejects.toThrow()
   })
 
   test('perform a POST as application/json', async () => {

@@ -220,8 +220,8 @@ importers:
         specifier: '8'
         version: 8.0.0(ts-node@10.9.2)(typescript@5.9.3)
       undici:
-        specifier: 6.21.0
-        version: 6.21.0
+        specifier: 6.29.2
+        version: 6.29.2
       urlpattern-polyfill:
         specifier: 10.0.0
         version: 10.0.0
@@ -8848,8 +8848,8 @@ packages:
     resolution: {integrity: sha512-z4o1fvKUojIWh9XuaVLUDdf86RQiq13AC1dmHbTpoyuu+bquHms76v16CjycCbec87J7z0k//SiQVk0sMdFmpQ==}
     dev: true
 
-  /undici@6.21.0:
-    resolution: {integrity: sha512-BUgJXc752Kou3oOIuU1i+yZZypyZRqNPW0vqoMPl8VaoalSfeR0D8/t4iAS3yirs79SSMTxTag+ZC86uswv+Cw==}
+  /undici@6.29.2:
+    resolution: {integrity: sha512-C+UmjyhIX6k9Mtr3VtxoPU6FmxV44MSEX/y/TSJG67OkAAYdrCUyBf9V9WGGejinKm/x3vj9CYCTmF5NV0cq2w==}
     engines: {node: '>=18.17'}
     dev: true
 
