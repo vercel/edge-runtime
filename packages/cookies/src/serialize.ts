@@ -18,7 +18,18 @@ export function stringifyCookie(c: ResponseCookie | RequestCookie): string {
     'priority' in c && c.priority && `Priority=${c.priority}`,
   ].filter(Boolean)
 
-  const stringified = `${c.name}=${encodeURIComponent(c.value ?? '')}`
+  const value = c.value ?? ''
+  let encodedValue: string
+  try {
+    encodedValue = encodeURIComponent(value)
+  } catch (error) {
+    throw new TypeError(
+      `Could not stringify cookie "${c.name}": its value is not valid Unicode (it may contain an unpaired surrogate code point)`,
+      { cause: error },
+    )
+  }
+
+  const stringified = `${c.name}=${encodedValue}`
   return attrs.length === 0
     ? stringified
     : `${stringified}; ${attrs.join('; ')}`

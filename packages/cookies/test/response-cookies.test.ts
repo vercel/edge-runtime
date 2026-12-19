@@ -104,6 +104,16 @@ it('reflect .set all options attributes into `set-cookie`', async () => {
   ])
 })
 
+test('.set throws a descriptive TypeError for a value with an unpaired surrogate', async () => {
+  const headers = new Headers()
+  const cookies = new ResponseCookies(headers)
+
+  // U+D800 is a lone (unpaired) high surrogate: valid in a JS string, but not
+  // valid Unicode, so `encodeURIComponent` throws `URIError: URI malformed`.
+  expect(() => cookies.set('foo', '\uD800')).toThrow(TypeError)
+  expect(() => cookies.set('foo', '\uD800')).toThrow(/unpaired surrogate/)
+})
+
 describe('`set-cookie` into .get and .getAll', () => {
   test.each([
     'name=value; Partitioned; Secure; HttpOnly',
