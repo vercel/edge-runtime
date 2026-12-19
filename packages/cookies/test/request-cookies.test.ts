@@ -15,6 +15,29 @@ describe('input parsing', () => {
     expect(cookies.get('a')).toEqual(undefined)
     expect(cookies.getAll()).toEqual([])
   })
+  test('percent-encoded value is decoded', () => {
+    const headers = requestHeadersWithCookies(
+      'a=hello%20world%3B%20%F0%9F%8D%AA',
+    )
+    const cookies = new RequestCookies(headers)
+    expect(cookies.get('a')).toEqual({ name: 'a', value: 'hello world; 🍪' })
+  })
+  test('percent-encoded control characters are not decoded', () => {
+    const headers = requestHeadersWithCookies(
+      'a=a%0D%0AX-Injected:%20yes; b=%00; c=%7F; d=%09; e=ok',
+    )
+    const cookies = new RequestCookies(headers)
+    expect(cookies.getAll()).toEqual([
+      { name: 'a', value: 'a%0D%0AX-Injected:%20yes' },
+      { name: 'b', value: '%00' },
+      { name: 'c', value: '%7F' },
+      { name: 'd', value: '%09' },
+      { name: 'e', value: 'ok' },
+    ])
+    for (const { value } of cookies.getAll()) {
+      expect(value).not.toMatch(/[\u0000-\u001F\u007F]/)
+    }
+  })
   test('single element', () => {
     const headers = requestHeadersWithCookies('a=1')
     const cookies = new RequestCookies(headers)

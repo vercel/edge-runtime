@@ -43,13 +43,31 @@ export function parseCookie(cookie: string) {
     // value.
     const [key, value] = [pair.slice(0, splitAt), pair.slice(splitAt + 1)]
     try {
-      map.set(key, decodeURIComponent(value ?? 'true'))
+      map.set(key, decodeCookieValue(value ?? 'true'))
     } catch {
       // ignore invalid encoded values
     }
   }
 
   return map
+}
+
+/**
+ * Matches control characters (U+0000–U+001F and U+007F). These can never
+ * appear in a cookie value on the wire (RFC 6265 §4.1.1), so they are only
+ * ever introduced by percent-decoding.
+ */
+const CONTROL_CHARS = /[\u0000-\u001F\u007F]/
+
+/**
+ * Percent-decode a cookie value, unless decoding would introduce control
+ * characters such as CR or LF. In that case the value is returned exactly as
+ * the client sent it, so a value like `a%0D%0AX-Injected:%20yes` can't turn
+ * into a multi-line string that later gets copied into a response header.
+ */
+function decodeCookieValue(value: string): string {
+  const decoded = decodeURIComponent(value)
+  return CONTROL_CHARS.test(decoded) ? value : decoded
 }
 
 /** Parse a `Set-Cookie` header value */
@@ -77,7 +95,7 @@ export function parseSetCookie(setCookie: string): undefined | ResponseCookie {
   )
   const cookie: ResponseCookie = {
     name,
-    value: decodeURIComponent(value),
+    value: decodeCookieValue(value),
     domain,
     ...(expires && { expires: new Date(expires) }),
     ...(httponly && { httpOnly: true }),

@@ -287,3 +287,12 @@ test('parse max-age from set-cookie', () => {
   expect(cookies.get('foo')?.value).toBe('bar')
   expect(cookies.get('foo')?.maxAge).toBe(1000)
 })
+
+test('percent-encoded control characters in set-cookie are not decoded', () => {
+  const headers = new Headers()
+  headers.append('set-cookie', 'a=a%0D%0AX-Injected:%20yes; Path=/')
+  headers.append('set-cookie', 'b=hello%20world; Path=/')
+  const cookies = new ResponseCookies(headers)
+  expect(cookies.get('a')?.value).toBe('a%0D%0AX-Injected:%20yes')
+  expect(cookies.get('b')?.value).toBe('hello world')
+})
