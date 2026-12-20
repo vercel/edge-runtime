@@ -7,13 +7,18 @@ Just in case you need to have these types loaded as part of the global context, 
 ```json
 {
   "compilerOptions": {
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "types": ["@edge-runtime/types"]
   }
 }
 ```
+
+The package relies on the standard DOM library for Web API types. See [Edge Runtime Types](/packages/types) for details about choosing libraries and avoiding conflicting global declarations.
 
 Alternatively, you can load them using [triple-slash directive](https://www.typescriptlang.org/docs/handbook/triple-slash-directives.html) as well:
 
 ```js
 /// <reference types="@edge-runtime/types" />
 ```
+
+The same standard library declarations are needed when using this directive.
