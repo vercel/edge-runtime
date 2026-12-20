@@ -8,7 +8,6 @@ import type {
 import { buildToFetchEvent } from '../node-to-edge/fetch-event'
 import { buildToRequest } from '../node-to-edge/request'
 import { mergeIntoServerResponse, toOutgoingHeaders } from './headers'
-import { toToReadable } from './stream'
 
 export function buildToNodeHandler(
   dependencies: BuildDependencies,
@@ -38,6 +37,11 @@ function toServerResponse(
   webResponse: Response | null | undefined,
   serverResponse: ServerResponse,
 ) {
+  // An async handler can resolve after the response has already closed.
+  if (serverResponse.destroyed || serverResponse.writableEnded) {
+    webResponse?.body?.cancel().catch(() => {})
+    return
+  }
   if (!webResponse) {
     serverResponse.end()
     return
@@ -53,5 +57,39 @@ function toServerResponse(
     serverResponse.end()
     return
   }
-  toToReadable(webResponse.body).pipe(serverResponse)
+  let failWrite: ((error: Error) => void) | undefined
+  let onClose!: () => void
+  const destination = new WritableStream<Uint8Array>({
+    start(controller) {
+      onClose = () => {
+        const error = new Error('Response closed before the body finished')
+        controller.error(error)
+        // pipeTo waits for an in-flight write before cancelling its source.
+        failWrite?.(error)
+      }
+      serverResponse.once('close', onClose)
+    },
+    write(chunk) {
+      // Older Node versions count chunks instead of bytes in Writable.toWeb.
+      return new Promise<void>((resolve, reject) => {
+        failWrite = reject
+        serverResponse.write(chunk, (error) => {
+          failWrite = undefined
+          if (error) reject(error)
+          else resolve()
+        })
+      })
+    },
+    close() {
+      serverResponse.end()
+    },
+  })
+  webResponse.body
+    .pipeTo(destination)
+    .catch((error) => {
+      if (!serverResponse.destroyed) serverResponse.destroy(error)
+    })
+    .finally(() => {
+      serverResponse.off('close', onClose)
+    })
 }
