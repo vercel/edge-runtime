@@ -2,7 +2,7 @@ import type { EdgeRuntime } from '../edge-runtime'
 import type { IncomingMessage, ServerResponse } from 'http'
 import type { Logger, NodeHeaders } from '../types'
 import type { EdgeContext } from '@edge-runtime/vm'
-import { getClonableBodyStream, pipeBodyStreamToResponse } from './body-streams'
+import { requestToBodyStream, pipeBodyStreamToResponse } from './body-streams'
 import prettyMs from 'pretty-ms'
 import timeSpan from 'time-span'
 
@@ -36,10 +36,10 @@ export function createHandler<T extends EdgeContext>(options: Options<T>) {
 
         const body =
           req.method !== 'GET' && req.method !== 'HEAD'
-            ? getClonableBodyStream(
+            ? requestToBodyStream(
                 req,
                 options.runtime.evaluate('Uint8Array'),
-                options.runtime.context.TransformStream,
+                options.runtime.context.ReadableStream,
               )
             : undefined
 
@@ -48,7 +48,7 @@ export function createHandler<T extends EdgeContext>(options: Options<T>) {
           {
             headers: toRequestInitHeaders(req),
             method: req.method,
-            body: body?.cloneBodyStream(),
+            body,
           },
         )
 
@@ -106,7 +106,7 @@ function getURL(req: IncomingMessage) {
 function toRequestInitHeaders(req: IncomingMessage): RequestInit['headers'] {
   return Object.keys(req.headers).map((key) => {
     const value = req.headers[key]
-    return [key, Array.isArray(value) ? value.join(', ') : value ?? '']
+    return [key, Array.isArray(value) ? value.join(', ') : (value ?? '')]
   })
 }
 
