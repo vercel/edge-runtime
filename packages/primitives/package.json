@@ -42,7 +42,8 @@
     "build": "ts-node scripts/build.ts",
     "clean:build": "rm -rf dist",
     "clean:node": "rm -rf node_modules",
-    "prebuild": "pnpm run clean:build"
+    "prebuild": "pnpm run clean:build",
+    "test": "tsc --project test"
   },
   "license": "MIT",
   "publishConfig": {
