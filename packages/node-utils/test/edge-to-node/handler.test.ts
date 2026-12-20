@@ -116,6 +116,32 @@ it('returns an async json response', async () => {
   })
 })
 
+it('ends the response with a 500 when the web handler rejects', async () => {
+  server = await runTestServer({
+    handler: transformToNode(async () => {
+      throw new Error('handler failed')
+    }),
+  })
+
+  const response = await server.fetch('/')
+  expect(response.status).toBe(500)
+  expect(await response.text()).toBe('')
+})
+
+it('aborts an incomplete response if the headers were already sent', async () => {
+  const handler = transformToNode(async () => {
+    throw new Error('handler failed')
+  })
+  server = await runTestServer({
+    handler(req, res) {
+      res.write('partial')
+      return handler(req, res)
+    },
+  })
+
+  await expect(server.fetch('/').then((res) => res.text())).rejects.toThrow()
+})
+
 it('can configure response headers', async () => {
   server = await runTestServer({
     handler: transformToNode(() => {
