@@ -1,0 +1,55 @@
+{
+  "name": "vitest-environment-edge-runtime",
+  "description": "A Vitest environment to run tests in Edge Runtime context.",
+  "homepage": "https://edge-runtime.vercel.app/packages/vitest-environment",
+  "version": "0.0.0",
+  "types": "dist/index.d.ts",
+  "main": "dist/index.js",
+  "repository": {
+    "directory": "packages/vitest-environment",
+    "type": "git",
+    "url": "git+https://github.com/vercel/edge-runtime.git"
+  },
+  "bugs": {
+    "url": "https://github.com/vercel/edge-runtime/issues"
+  },
+  "keywords": [
+    "edge",
+    "edge-runtime",
+    "functions",
+    "runtime",
+    "standard",
+    "testing",
+    "vitest",
+    "vitest-environment",
+    "web"
+  ],
+  "dependencies": {
+    "@edge-runtime/vm": "workspace:*"
+  },
+  "devDependencies": {
+    "vitest": "4.1.12"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc --project tsconfig.prod.json",
+    "clean": "pnpm run clean:node && pnpm run clean:build",
+    "clean:build": "rm -rf dist",
+    "clean:node": "rm -rf node_modules",
+    "prebuild": "pnpm run clean:build",
+    "test": "vitest run"
+  },
+  "license": "MIT",
+  "peerDependencies": {
+    "vitest": ">=4.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module"
+}

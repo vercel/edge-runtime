@@ -47,7 +47,8 @@ jobs:
 
       - run: pnpm build --filter='!@edge-runtime/docs'
 
-      - run: pnpm run test --filter='!@edge-runtime/docs'
+      # Vitest doesn't support Node.js 18
+      - run: pnpm run test --filter='!@edge-runtime/docs' ${{ matrix.version.node == 18 && '--filter=!vitest-environment-edge-runtime' || '' }}
 
       - name: Generate coverage
         run: pnpm coverage
