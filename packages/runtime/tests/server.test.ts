@@ -161,6 +161,153 @@ test('allows to wait for effects created with waitUntil', async () => {
   expect(resolved).toContain('done')
 })
 
+test('observes a rejected response before the fetch listener finishes', async () => {
+  const runtime = new EdgeRuntime()
+  runtime.evaluate(`
+    globalThis.started = new Promise(start => {
+      addEventListener('fetch', async event => {
+        event.respondWith(Promise.reject(new Error('response failed')))
+        start()
+        await new Promise(resolve => { globalThis.finish = resolve })
+      })
+    })
+  `)
+
+  server = await runServer({ runtime })
+  const response = fetch(server.url)
+  await runtime.evaluate('started')
+  // Leave the listener pending through Node's unhandled rejection check.
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  runtime.evaluate('finish()')
+  expect((await response).status).toBe(500)
+})
+
+test('includes waitUntil effects before the handler returns its response', async () => {
+  const runtime = new EdgeRuntime()
+  runtime.evaluate(`
+    globalThis.started = new Promise(resolve => {
+      addEventListener('fetch', event => {
+        event.waitUntil(new Promise(done => { globalThis.finish = done }))
+        event.respondWith(new Promise(send => { globalThis.send = send }))
+        resolve()
+      })
+    })
+  `)
+
+  server = await runServer({ runtime })
+  const response = fetch(server.url)
+  await runtime.evaluate('started')
+  const pending = server.waitUntil()
+  runtime.evaluate("send(new Response('ok'))")
+  expect(await (await response).text()).toBe('ok')
+  runtime.evaluate("finish('done')")
+  await expect(pending).resolves.toEqual([['done']])
+})
+
+test('reports a waitUntil rejection that settles before the response', async () => {
+  const runtime = new EdgeRuntime()
+  runtime.evaluate(`
+    globalThis.started = new Promise(resolve => {
+      addEventListener('fetch', event => {
+        event.waitUntil(new Promise((_, reject) => { globalThis.fail = reject }))
+        event.respondWith(new Promise(send => { globalThis.send = send }))
+        resolve()
+      })
+    })
+  `)
+
+  server = await runServer({ runtime })
+  const response = fetch(server.url)
+  await runtime.evaluate('started')
+  const earlyFailure = server.waitUntil().then(
+    () => undefined,
+    (error) => error,
+  )
+  const error = runtime.evaluate<Error>("new Error('effect failed')")
+  runtime.evaluate<(error: Error) => void>('fail')(error)
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  const lateWait = server.waitUntil()
+  runtime.evaluate("send(new Response('ok'))")
+
+  const [http, rejection, lateEffects] = await Promise.all([
+    response,
+    earlyFailure,
+    lateWait,
+  ])
+  expect(await http.text()).toBe('ok')
+  expect(rejection).toBe(error)
+  expect(lateEffects).toEqual([[]])
+  await expect(server.waitUntil()).resolves.toEqual([])
+})
+
+test('adopts follow-up waitUntil values and subscribes to a pending thenable once', async () => {
+  const runtime = new EdgeRuntime()
+  runtime.evaluate(`
+    addEventListener('fetch', event => {
+      event.waitUntil(new Promise(resolve => {
+        globalThis.finish = () => {
+          let calls = 0
+          const task = { then(done) { done(++calls) } }
+          event.waitUntil(Promise.resolve('child'))
+          event.waitUntil(task)
+          event.waitUntil(task)
+          event.waitUntil('value')
+          event.waitUntil('value')
+          event.waitUntil(0)
+          event.waitUntil(-0)
+          resolve('parent')
+        }
+      }))
+      event.respondWith(new Response('ok'))
+    })
+  `)
+
+  server = await runServer({ runtime })
+  const response = await fetch(server.url)
+  expect(await response.text()).toBe('ok')
+  const pending = server.waitUntil()
+  runtime.evaluate('finish()')
+  await expect(pending).resolves.toEqual([
+    ['parent', 'child', 1, 'value', 'value', 0, -0],
+  ])
+})
+
+test.each(['initial', 'nested', 'thenable'])(
+  'reports a rejected %s waitUntil effect once and clears it',
+  async (stage) => {
+    const runtime = new EdgeRuntime()
+    runtime.evaluate(`
+    addEventListener('fetch', event => {
+      event.waitUntil(new Promise((resolve, reject) => {
+        globalThis.failEffect = () => {
+          const error = new Error('effect failed')
+          if ('${stage}' === 'initial') reject(error)
+          else {
+            const task = '${stage}' === 'thenable'
+              ? { get then() { throw error } }
+              : Promise.reject(error)
+            event.waitUntil(task)
+            resolve()
+          }
+        }
+      }))
+      event.respondWith(new Response('ok'))
+    })
+  `)
+
+    server = await runServer({ runtime })
+    const response = await fetch(server.url)
+    expect(await response.text()).toBe('ok')
+
+    const pending = server.waitUntil()
+    runtime.evaluate('failEffect()')
+    await expect(pending).rejects.toThrow('effect failed')
+    // Give Node a turn to report any unhandled rejection from cleanup.
+    await new Promise((resolve) => setImmediate(resolve))
+    await expect(server.waitUntil()).resolves.toEqual([])
+  },
+)
+
 test(`do not fail writing to the response socket Uint8Array`, async () => {
   const runtime = new EdgeRuntime()
   runtime.evaluate(`

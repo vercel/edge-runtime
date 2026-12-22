@@ -8,6 +8,13 @@ import timeSpan from 'time-span'
 
 import { STATUS_CODES } from 'http'
 
+type ObserveEffects = (until: Promise<unknown>) => Promise<unknown[]>
+type DispatchWithEffects = (
+  input: string,
+  init: RequestInit,
+  onEvent: (observe: ObserveEffects) => void,
+) => ReturnType<EdgeRuntime['dispatchFetch']>
+
 export interface Options<T extends EdgeContext> {
   /**
    * A logger interface. If none is provided there will be no logs.
@@ -27,7 +34,7 @@ export interface Options<T extends EdgeContext> {
  * into an HTTP response.
  */
 export function createHandler<T extends EdgeContext>(options: Options<T>) {
-  const awaiting: Set<Promise<unknown>> = new Set()
+  const awaiting: Set<() => Promise<unknown>> = new Set()
 
   return {
     handler: async (req: IncomingMessage, res: ServerResponse) => {
@@ -43,19 +50,37 @@ export function createHandler<T extends EdgeContext>(options: Options<T>) {
               )
             : undefined
 
-        const response = await options.runtime.dispatchFetch(
+        let observeEffects: ObserveEffects | undefined
+        const responsePromise = (
+          options.runtime.dispatchFetch as DispatchWithEffects
+        )(
           String(getURL(req)),
           {
             headers: toRequestInitHeaders(req),
             method: req.method,
             body: body?.cloneBodyStream(),
           },
+          (observe) => {
+            observeEffects = observe
+          },
         )
 
-        const waitUntil = response.waitUntil()
-        awaiting.add(waitUntil)
-        waitUntil.finally(() => awaiting.delete(waitUntil))
+        let responseReady = false
+        const waitUntil = responsePromise.then((response) => {
+          responseReady = true
+          return response.waitUntil()
+        })
+        // Observe pending effects now, before they can settle and leave the
+        // event's pending set while the response is still being prepared.
+        const snapshot = () =>
+          !responseReady && observeEffects
+            ? observeEffects(responsePromise)
+            : waitUntil
+        awaiting.add(snapshot)
+        const cleanup = () => awaiting.delete(snapshot)
+        waitUntil.then(cleanup, cleanup)
 
+        const response = await responsePromise
         res.statusCode = response.status
         res.statusMessage = response.statusText
 
@@ -84,7 +109,7 @@ export function createHandler<T extends EdgeContext>(options: Options<T>) {
       }
     },
 
-    waitUntil: () => Promise.all(awaiting),
+    waitUntil: () => waitForAll([...awaiting].map((snapshot) => snapshot())),
   }
 }
 
@@ -106,7 +131,7 @@ function getURL(req: IncomingMessage) {
 function toRequestInitHeaders(req: IncomingMessage): RequestInit['headers'] {
   return Object.keys(req.headers).map((key) => {
     const value = req.headers[key]
-    return [key, Array.isArray(value) ? value.join(', ') : value ?? '']
+    return [key, Array.isArray(value) ? value.join(', ') : (value ?? '')]
   })
 }
 
@@ -122,4 +147,15 @@ function toNodeHeaders(headers?: Headers): NodeHeaders {
     }
   }
   return result
+}
+
+// Preserve the first rejection but keep the same snapshot alive until all
+// its tasks settle. The live set can change while we wait.
+export async function waitForAll<T>(tasks: Promise<T>[]) {
+  try {
+    return await Promise.all(tasks)
+  } catch (error) {
+    await Promise.allSettled(tasks)
+    throw error
+  }
 }

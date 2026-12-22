@@ -101,13 +101,13 @@ The server URLs.
 
 ##### waitUntil: () => Promise\<any[]>
 
-Waits for all current effects returning their result.
+Waits for background work registered with `event.waitUntil()` and returns the results grouped by request. Each group includes tasks registered while earlier work is pending, in registration order. For requests still being handled, the server waits for their responses to determine which tasks are pending.
 
 ##### close: () => Promise\<void>
 
-Waits for all the current effects and closes the server.
+Waits for all the current effects and closes the server. Repeated calls share the same shutdown result.
 
-If you call **.close**, it will implicitly call **.waitUntil**.
+If an effect fails, **.waitUntil** waits for the remaining work before rejecting. **.close** also waits for the HTTP server to close before reporting the failure.
 
 ### createHandler([options])
 

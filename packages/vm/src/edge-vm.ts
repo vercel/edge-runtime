@@ -234,11 +234,14 @@ function getDefineEventListenersCode() {
  * an error.
  */
 function getDispatchFetchCode() {
-  return `(async function dispatchFetch(input, init) {
+  return `(async function dispatchFetch(input, init, onEvent) {
     const request = new Request(input, init);
     const event = new FetchEvent(request);
     if (!self.__listeners.fetch) {
       throw new Error("No fetch event listeners found");
+    }
+    if (typeof onEvent === 'function') {
+      onEvent(until => event.waitForEffects(until));
     }
 
     const getResponse = ({ response, error }) => {
@@ -261,7 +264,7 @@ function getDispatchFetchCode() {
           headers
         });
       }
-      response.waitUntil = () => Promise.all(event.awaiting);
+      response.waitUntil = async () => event.waitForEffects();
       return response;
     }
 
