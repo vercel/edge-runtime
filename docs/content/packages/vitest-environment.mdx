@@ -1,0 +1,49 @@
+# Edge Runtime Vitest Environment
+
+The **@edge-runtime/vitest-environment** package enables you to run [Vitest](https://vitest.dev) tests against the Edge Runtime environment.
+
+It requires Vitest 5.2 or later.
+
+## Installation
+
+```sh npm2yarn
+npm install @edge-runtime/vitest-environment --save-dev
+```
+
+## Usage
+
+Set [`environment`](https://vitest.dev/config/environment) to the package name:
+
+```js
+// vitest.config.js
+import { defineConfig } from 'vitest/config'
+
+export default defineConfig({
+  test: {
+    environment: '@edge-runtime/vitest-environment',
+  },
+})
+```
+
+Or use a comment at the top of a test file:
+
+```js
+// @vitest-environment @edge-runtime/vitest-environment
+```
+
+## Pools
+
+With the `vmThreads` and `vmForks` [pools](https://vitest.dev/config/pool), tests run inside the Edge Runtime context. For example, the following test would **fail**:
+
+```js
+// vitest --pool vmThreads
+// ❌ Fail
+// Error name:    "EvalError"
+// Error message: "Code generation from strings disallowed for this context"
+test('should return the correct value', () => {
+  let val = eval('2 + 2')
+  expect(val).toBe(4)
+})
+```
+
+With the `threads` and `forks` pools, tests run in the Node.js context. Only the Edge Runtime globals that Node.js doesn't provide, such as `EdgeRuntime` and `FetchEvent`, are added.

@@ -9,5 +9,6 @@ export default {
   runtime: 'edge-runtime',
   types: '@edge-runtime/types',
   'user-agent': '@edge-runtime/user-agent',
+  'vitest-environment': '@edge-runtime/vitest-environment',
   vm: '@edge-runtime/vm',
 }
