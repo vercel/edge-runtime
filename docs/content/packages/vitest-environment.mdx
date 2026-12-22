@@ -1,44 +1,34 @@
 # Edge Runtime Vitest Environment
 
-The **vitest-environment-edge-runtime** package enables you to run [Vitest](https://vitest.dev) tests against the Edge Runtime environment.
+The **@edge-runtime/vitest-environment** package enables you to run [Vitest](https://vitest.dev) tests against the Edge Runtime environment.
 
-It requires Vitest 4 or later.
+It requires Vitest 5.2 or later.
 
 ## Installation
 
 ```sh npm2yarn
-npm install vitest-environment-edge-runtime --save-dev
+npm install @edge-runtime/vitest-environment --save-dev
 ```
 
 ## Usage
 
-Vitest versions that ship a built-in `edge-runtime` environment use it instead of this package when `environment` is set to `'edge-runtime'`. To use this package with those versions, pass its path:
+Set [`environment`](https://vitest.dev/config/environment) to the package name:
 
 ```js
 // vitest.config.js
-import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   test: {
-    environment: fileURLToPath(
-      import.meta.resolve('vitest-environment-edge-runtime'),
-    ),
+    environment: '@edge-runtime/vitest-environment',
   },
 })
 ```
 
-In versions without the built-in environment, use the short name:
+Or use a comment at the top of a test file:
 
 ```js
-// vitest.config.js
-import { defineConfig } from 'vitest/config'
-
-export default defineConfig({
-  test: {
-    environment: 'edge-runtime',
-  },
-})
+// @vitest-environment @edge-runtime/vitest-environment
 ```
 
 ## Pools

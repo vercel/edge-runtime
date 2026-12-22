@@ -1,5 +1,5 @@
 import { EdgeVM } from '@edge-runtime/vm'
-import type { Environment } from 'vitest/environments'
+import type { Environment } from 'vitest/runtime'
 
 const GLOBAL_ALIASES = ['window', 'self', 'top', 'parent']
 

@@ -4,8 +4,8 @@
   <img src="https://user-images.githubusercontent.com/2096101/235127419-ac6fe609-d0cd-4339-a593-c48305a83823.png#gh-light-mode-only">
   <br>
   <br>
-  <p align="center"><strong>vitest-environment-edge-runtime</strong>: A Vitest environment to run tests in Edge Runtime context.</p>
-  <p align="center">See <a href="https://edge-runtime.vercel.app/packages/vitest-environment" target='_blank' rel='noopener noreferrer'>vitest-environment-edge-runtime</a> section in our <a href="https://edge-runtime.vercel.app/" target='_blank' rel='noopener noreferrer'>website</a> for more information.</p>
+  <p align="center"><strong>@edge-runtime/vitest-environment</strong>: A Vitest environment to run tests in Edge Runtime context.</p>
+  <p align="center">See <a href="https://edge-runtime.vercel.app/packages/vitest-environment" target='_blank' rel='noopener noreferrer'>@edge-runtime/vitest-environment</a> section in our <a href="https://edge-runtime.vercel.app/" target='_blank' rel='noopener noreferrer'>website</a> for more information.</p>
   <br>
 </div>
 
@@ -14,24 +14,24 @@
 Using npm:
 
 ```sh
-npm install vitest-environment-edge-runtime --save-dev
+npm install @edge-runtime/vitest-environment --save-dev
 ```
 
 or using yarn:
 
 ```sh
-yarn add vitest-environment-edge-runtime --dev
+yarn add @edge-runtime/vitest-environment --dev
 ```
 
 or using pnpm:
 
 ```sh
-pnpm install vitest-environment-edge-runtime --save-dev
+pnpm install @edge-runtime/vitest-environment --save-dev
 ```
 
 ## License
 
-**vitest-environment-edge-runtime** © [Vercel](https://vercel.com), released under the [MPLv2](https://github.com/vercel/edge-runtime/blob/main/LICENSE.md) License.<br>
+**@edge-runtime/vitest-environment** © [Vercel](https://vercel.com), released under the [MPLv2](https://github.com/vercel/edge-runtime/blob/main/LICENSE.md) License.<br>
 Authored and maintained by [Vercel](https://vercel.com) with help from [contributors](https://github.com/vercel/edge-runtime/contributors).
 
 > [vercel.com](https://vercel.com) · GitHub [Vercel](https://github.com/vercel) · Twitter [@vercel](https://twitter.com/vercel)
