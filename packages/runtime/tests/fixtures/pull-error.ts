@@ -1,14 +1,13 @@
 import { EdgeRuntime, runServer } from '../../src'
+import { createLogger } from '../../src/cli/logger'
 import assert from 'assert'
 import fetch from 'node-fetch'
 
 async function main() {
   const runtime = new EdgeRuntime()
-  const deferred = new Promise<PromiseRejectionEvent>((resolve) => {
-    runtime.context.handleRejection = (event: PromiseRejectionEvent) => {
-      resolve(event)
-    }
-  })
+  const errors: string[] = []
+  const logger = createLogger()
+  logger.error = (message) => errors.push(message)
 
   runtime.evaluate(`
     addEventListener('fetch', event => {
@@ -24,20 +23,20 @@ async function main() {
       )
     })
 
-    addEventListener('unhandledrejection', (event) => {
-      globalThis.handleRejection(event)
-    })
+    globalThis.rejections = 0
+    addEventListener('unhandledrejection', () => globalThis.rejections++)
   `)
 
-  const server = await runServer({ runtime })
+  const server = await runServer({ runtime, logger })
 
   try {
     const url = new URL(server.url)
     const response = await fetch(String(url))
-    assert.strictEqual(response.status, 200)
+    assert.strictEqual(response.status, 500)
     assert.strictEqual(await response.text(), '')
-    const event = await deferred
-    assert.strictEqual(event.reason.message, 'expected pull error')
+    assert.deepStrictEqual(errors, ['Error: expected pull error'])
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    assert.strictEqual(runtime.evaluate('rejections'), 0)
     return 'TEST PASSED!'
   } finally {
     await server.close()

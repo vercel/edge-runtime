@@ -32,12 +32,26 @@ export async function runServer<T extends EdgeContext>(
 ): Promise<EdgeRuntimeServer> {
   if (options.port === undefined) options.port = 0
   const { handler, waitUntil } = createHandler(options)
-  const server = http.createServer(handler)
+  const server = http.createServer((req, res) => {
+    // Node ignores the promise returned by an HTTP request listener.
+    handler(req, res).catch((error) =>
+      options.logger?.error(describeError(error)),
+    )
+  })
   const url = await listen(server, options)
   const closeServer = promisify(server.close.bind(server))
   return {
     url: String(url),
     close: () => Promise.all([waitUntil(), closeServer()]).then(() => void 0),
     waitUntil,
+  }
+}
+
+function describeError(error: unknown): string {
+  try {
+    return String(error)
+  } catch {
+    // A stream can reject with a value that has no string conversion.
+    return 'Request failed with an unprintable error'
   }
 }
